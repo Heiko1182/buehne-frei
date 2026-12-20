@@ -66,9 +66,20 @@ $("los").onclick = async () => {
     });
     await mikro.starten();
   } catch (e) {
-    $("hinweis").textContent = "Mikrofon nicht erlaubt. In Safari: aA › Website-Einstellungen › Mikrofon › Erlauben.";
+    if (e?.name === "TonGesperrt") {
+      // Mikro ist an, nur der Ton-Baustein schläft noch: ein weiteres Antippen weckt ihn
+      $("hinweis").textContent = "Fast fertig: Bitte noch einmal auf „Mikro einschalten“ tippen.";
+      $("los").onclick = async () => { if (await mikro.fortsetzen()) location.hash = "", weiter(name); };
+      return;
+    }
+    $("hinweis").textContent = `Mikrofon geht nicht (${e?.name || "Fehler"}). In Safari: aA › Website-Einstellungen › Mikrofon › Erlauben. Am iPhone: Einstellungen › Apps › Safari › Mikrofon › Erlauben.`;
+    mikro = null;
     return;
   }
+  weiter(name);
+};
+
+function weiter(name) {
   wachHalten();
   $("start").style.display = "none";
   $("singen").style.display = "block";
@@ -76,7 +87,7 @@ $("los").onclick = async () => {
   funk = new Handyfunk(raum, (art, d) => {
     if (art === "sucht") $("status").textContent = "Suche die Bühne …";
     if (art === "keine-buehne") $("status").textContent = "Bühne nicht gefunden. Ist sie am iPad geöffnet?";
-    if (art === "verbunden") { $("status").textContent = "Verbunden ✓"; funk.senden({ art: "hallo", name, rolle: "mikro" }); }
+    if (art === "verbunden") { $("status").textContent = "Verbunden ✓"; funk.senden({ art: "hallo", name, mikro: true, rolle: "mikro" }); }
     if (art === "fehler") $("status").textContent = "Verbindungsproblem (" + d + "), versuche neu …";
     if (art === "daten") {
       if (d.farbe != null) document.body.style.setProperty("--farbe", FARBEN[d.farbe % FARBEN.length]);
@@ -88,7 +99,7 @@ $("los").onclick = async () => {
     }
   });
   funk.starten();
-};
+}
 </script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 import { Abspieler } from "./abspieler.js";
 import * as L from "./lieder.js";
 
-export const FARBEN = ["#33bfff", "#ff598c", "#8cf259", "#ffbf33", "#bf80ff", "#4dffd9"];
+export const FARBEN = ["#33bfff", "#8cf259", "#ff598c", "#ffbf33", "#bf80ff", "#4dffd9"];
 export const SCHWIERIGKEIT = { party: 2.5, leicht: 2.0, mittel: 1.3, schwer: 0.8 };
 
 function abstand(gesungen, ziel) {

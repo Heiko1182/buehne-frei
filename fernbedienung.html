@@ -212,7 +212,19 @@ $("ichSinge").onchange = async (e) => {
   if (e.target.checked) {
     const n = prompt("Dein Name zum Singen?", name()); if (n) localStorage.setItem("bf-name", n.slice(0, 16));
     mikro = new Mikrofon((midi, pegel) => { $("meinTon").textContent = midi ? tonname(midi) : "–"; funk.senden({ art: "ton", midi: midi ?? null, pegel }); });
-    try { await mikro.starten(); } catch { mikro = null; e.target.checked = false; alert("Mikrofon nicht erlaubt. In Safari: aA › Website-Einstellungen › Mikrofon › Erlauben."); return; }
+    try { await mikro.starten(); }
+    catch (f) {
+      if (f?.name === "TonGesperrt") {
+        // Mikro ist an, Safari will für den Ton noch ein Antippen
+        if (!confirm("Mikro fast fertig. Auf OK tippen, damit dein Gesang übertragen wird.") || !(await mikro.fortsetzen())) {
+          mikro.stoppen(); mikro = null; e.target.checked = false; return;
+        }
+      } else {
+        mikro = null; e.target.checked = false;
+        alert(`Mikrofon geht nicht (${f?.name || "Fehler"}). Am iPhone: Einstellungen › Apps › Safari › Mikrofon › Erlauben; in Safari: aA › Website-Einstellungen › Mikrofon › Erlauben.`);
+        return;
+      }
+    }
     try { sperre = await navigator.wakeLock?.request("screen"); } catch {}
     $("meinMikro").style.display = "block";
   } else {

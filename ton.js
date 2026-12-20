@@ -61,11 +61,18 @@ export class Mikrofon {
   constructor(meldung, ctx = null) { this.meldung = meldung; this.fremderCtx = ctx; this.ctx = null; }
 
   async starten() {
+    // Wichtig für iPhone/iPad: Den Ton-Baustein sofort beim Antippen anlegen und starten.
+    // Erst nach der Mikrofon-Frage angelegt, bleibt er bei Safari stumm „angehalten“.
+    const ctx = this.fremderCtx || new (window.AudioContext || window.webkitAudioContext)();
+    this.ctx = ctx;
+    const anlauf = ctx.state !== "running" ? ctx.resume().catch(() => {}) : null;
     const strom = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
     });
-    const ctx = this.fremderCtx || new (window.AudioContext || window.webkitAudioContext)();
-    if (ctx.state !== "running") await ctx.resume();
+    this.strom = strom;
+    if (ctx.state !== "running") {
+      await Promise.race([anlauf || ctx.resume().catch(() => {}), new Promise((ok) => setTimeout(ok, 1500))]);
+    }
     const quelle = ctx.createMediaStreamSource(strom);
     const fenster = 2048, schritt = 1024;
     const knoten = ctx.createScriptProcessor(schritt, 1, 1);
@@ -84,8 +91,18 @@ export class Mikrofon {
     // stumm weiterleiten, damit Safari den Knoten laufen lässt
     const stumm = ctx.createGain(); stumm.gain.value = 0;
     quelle.connect(knoten); knoten.connect(stumm); stumm.connect(ctx.destination);
-    this.ctx = ctx; this.strom = strom; this.knoten = knoten;
+    this.knoten = knoten;
+    if (ctx.state !== "running") {
+      const f = new Error("Ton ist noch gesperrt – bitte einmal tippen");
+      f.name = "TonGesperrt";
+      throw f;
+    }
   }
+
+  /** Nach „TonGesperrt“: bei einem Antippen aufrufen. */
+  async fortsetzen() { await this.ctx?.resume(); return this.ctx?.state === "running"; }
+
+  get laeuft() { return this.ctx?.state === "running" && !!this.strom; }
 
   stoppen() {
     this.strom?.getTracks().forEach((t) => t.stop());
