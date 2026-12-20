@@ -77,6 +77,13 @@ export async function paketEinlesen(file) {
     blobs.push([lied.id + "/" + d.rolle, new Blob([daten], { type: d.typ })]);
     pos += d.laenge;
   }
+  // gleiches Lied schon da (neu gepackt)? Dann ersetzen und Bestenliste behalten
+  const alt = (await alleLieder()).find((x) => (x.titel || "").toLowerCase() === (lied.titel || "").toLowerCase()
+    && (x.interpret || "").toLowerCase() === (lied.interpret || "").toLowerCase());
+  if (alt) {
+    lied.bestenliste = alt.bestenliste || [];
+    await liedLoeschen(alt.id);
+  }
   lied.hatOhne = kopf.dateien.some((d) => d.rolle === "ohne");
   lied.hatCover = kopf.dateien.some((d) => d.rolle === "cover");
   const { s, fertig } = await speicher(["lieder", "dateien"], "readwrite");
