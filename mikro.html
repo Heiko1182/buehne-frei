@@ -21,6 +21,9 @@
   #punkte { font-size: 42px; font-weight: 800; margin-top: 6px; font-variant-numeric: tabular-nums; }
   #status { margin-top: 10px; }
   #singen { display: none; width: 100%; }
+  .regler { width: 100%; max-width: 360px; margin: 18px auto 0; text-align: left; }
+  .regler input[type=range] { width: 100%; margin: 8px 0 0; padding: 0; border: 0; background: none; accent-color: var(--farbe); }
+  .regler .zeile { display: flex; justify-content: space-between; font-size: 13px; opacity: .7; }
 </style>
 </head>
 <body style="--farbe:#33bfff">
@@ -37,9 +40,14 @@
     <div id="punkte">0</div>
     <div id="lied" class="klein"></div>
     <div id="status" class="klein">Verbinde …</div>
+    <div class="regler">
+      <b>Mikro-Empfindlichkeit</b> <span class="klein" id="empfWert"></span>
+      <input type="range" id="empf" min="0" max="100" step="5">
+      <div class="zeile"><span>nur laut</span><span>auch leises Singen</span></div>
+    </div>
   </div>
 <script type="module">
-import { Mikrofon, tonname } from "./ton.js";
+import { Mikrofon, tonname, gespeicherteEmpfindlichkeit } from "./ton.js";
 import { Handyfunk } from "./funk.js";
 
 const $ = (id) => document.getElementById(id);
@@ -79,7 +87,15 @@ $("los").onclick = async () => {
   weiter(name);
 };
 
+function empfAnzeigen() {
+  const v = mikro ? mikro.empfindlichkeit : gespeicherteEmpfindlichkeit();
+  $("empf").value = Math.round(v * 100);
+  $("empfWert").textContent = Math.round(v * 100) + " %";
+}
+$("empf").oninput = (e) => { mikro?.setzeEmpfindlichkeit(e.target.value / 100); empfAnzeigen(); };
+
 function weiter(name) {
+  empfAnzeigen();
   wachHalten();
   $("start").style.display = "none";
   $("singen").style.display = "block";
@@ -98,6 +114,7 @@ function weiter(name) {
       }
     }
   });
+  funk.stimmeSenden(mikro?.strom || null);
   funk.starten();
 }
 </script>

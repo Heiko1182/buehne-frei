@@ -89,7 +89,12 @@
 <section id="s-mikros" class="seite">
   <div class="karte">
     <div class="schalter"><div><b>Ich singe auch</b><div class="klein">Dieses Handy ist zugleich Mikro</div></div><input type="checkbox" id="ichSinge"></div>
-    <div id="meinMikro"><div id="meinTon">–</div><div class="klein" id="meinePunkte"></div></div>
+    <div id="meinMikro"><div id="meinTon">–</div><div class="klein" id="meinePunkte"></div>
+      <div style="text-align:left;margin-top:10px"><b>Mikro-Empfindlichkeit</b> <span class="klein" id="empfWert"></span>
+        <input type="range" id="empf" min="0" max="100" step="5" style="width:100%;accent-color:#ff7ab5">
+        <div class="klein" style="display:flex;justify-content:space-between"><span>nur laut</span><span>auch leises Singen</span></div></div></div>
+    <div class="schalter"><div><b>Stimme über Lautsprecher</b><div class="klein" id="lsInfo">Gesang der Handys über Fernseher/HomePods (Verzögerung möglich)</div></div><input type="checkbox" id="lsAn"></div>
+    <div id="lsRegler" style="display:none;padding:0 0 8px"><input type="range" id="lsLaut" min="0" max="100" step="5" style="width:100%;accent-color:#ff7ab5"></div>
     <div class="schalter"><div><b>iPad-Mikrofon</b><div class="klein">Das iPad hört selbst zu (<i>unbestätigt</i> mit AirPlay)</div></div><input type="checkbox" id="ipadMikro"></div>
   </div>
   <div class="karte"><b>Mikros</b><div class="klein">Haken = singt beim nächsten Lied mit</div><div id="spieler"></div></div>
@@ -110,7 +115,7 @@
 
 <script type="module">
 import { Handyfunk } from "./funk.js";
-import { Mikrofon, tonname } from "./ton.js";
+import { Mikrofon, tonname, gespeicherteEmpfindlichkeit } from "./ton.js";
 const FARBEN = ["#33bfff", "#ff598c", "#8cf259", "#ffbf33", "#bf80ff", "#4dffd9"];
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -175,6 +180,10 @@ function zeichnen() {
 
   // Mikros
   $("ipadMikro").checked = z.ipadMikro;
+  const ls = z.lautsprecher || { an: false, lautstaerke: 0.6 };
+  $("lsAn").checked = !!ls.an; $("lsRegler").style.display = ls.an ? "block" : "none";
+  if (document.activeElement !== $("lsLaut")) $("lsLaut").value = Math.round((ls.lautstaerke ?? 0.6) * 100);
+  $("lsInfo").textContent = ls.an ? `${ls.stimmen || 0} Stimme(n) verbunden` + (ls.verzoegerungMS != null ? ` · ca. ${ls.verzoegerungMS} ms bis zum iPad, AirPlay kommt noch dazu` : "") : "Gesang der Handys über Fernseher/HomePods (Verzögerung möglich)";
   $("schwierigkeit").value = z.schwierigkeit;
   if (document.activeElement !== $("verz")) $("verz").value = z.verzoegerungMS;
   $("verzWert").textContent = z.verzoegerungMS + " ms";
@@ -199,6 +208,8 @@ $("bAbbruch").onclick = () => { if (confirm("Lied abbrechen (ohne Wertung)?")) b
 $("stimme").oninput = (e) => { befehl("stimme", { wert: Number(e.target.value) }); $("stimmeWert").textContent = Math.round(e.target.value * 100) + " %"; };
 document.querySelectorAll("[data-v]").forEach((b) => b.onclick = () => befehl("versatz", { wert: Number(b.dataset.v) }));
 $("ipadMikro").onchange = (e) => befehl("ipadMikro", { wert: e.target.checked });
+$("lsAn").onchange = (e) => befehl("lautsprecher", { an: e.target.checked });
+$("lsLaut").oninput = (e) => befehl("lautsprecher", { lautstaerke: e.target.value / 100 });
 $("schwierigkeit").onchange = (e) => befehl("schwierigkeit", { wert: e.target.value });
 $("verz").oninput = (e) => { befehl("verzoegerung", { wert: Number(e.target.value) }); $("verzWert").textContent = e.target.value + " ms"; };
 $("neueParty").onclick = () => { if (confirm("Alle Party-Punkte auf 0 setzen?")) befehl("neueParty"); };
@@ -206,6 +217,12 @@ $("spieler").onclick = (e) => {
   const mit = e.target.dataset?.mit; if (mit) befehl("singtMit", { id: mit, wert: e.target.checked });
   const entf = e.target.dataset?.entf; if (entf) befehl("entfernen", { id: entf });
 };
+
+function empfAnzeigen() {
+  const v = mikro ? mikro.empfindlichkeit : gespeicherteEmpfindlichkeit();
+  $("empf").value = Math.round(v * 100); $("empfWert").textContent = Math.round(v * 100) + " %";
+}
+$("empf").oninput = (e) => { mikro?.setzeEmpfindlichkeit(e.target.value / 100); empfAnzeigen(); };
 
 let sperre;
 $("ichSinge").onchange = async (e) => {
@@ -226,9 +243,9 @@ $("ichSinge").onchange = async (e) => {
       }
     }
     try { sperre = await navigator.wakeLock?.request("screen"); } catch {}
-    $("meinMikro").style.display = "block";
+    $("meinMikro").style.display = "block"; empfAnzeigen(); funk.stimmeSenden(mikro.strom);
   } else {
-    mikro?.stoppen(); mikro = null; $("meinMikro").style.display = "none"; sperre?.release?.();
+    funk.stimmeSenden(null); mikro?.stoppen(); mikro = null; $("meinMikro").style.display = "none"; sperre?.release?.();
   }
   hallo();
 };

@@ -42,23 +42,41 @@ export function yin(x, rate, schwelle = 0.15) {
 }
 
 /** Analysiert ein Fenster: liefert {midi|null, pegel 0..1}. */
-export function analysieren(x, rate, schwelleDB = -48) {
+/** Empfindlichkeit 0..1 → Lautstärke-Schwelle in dB (0 = nur laut, 1 = hört auch leises Singen). */
+export function schwelleAus(empf) { return -36 - 30 * Math.max(0, Math.min(1, empf)); }
+export const EMPF_STANDARD = 0.7;
+export function gespeicherteEmpfindlichkeit() {
+  const v = parseFloat(localStorage.getItem("bf-empf"));
+  return Number.isFinite(v) ? v : EMPF_STANDARD;
+}
+
+export function analysieren(x, rate, schwelleDB = -48, yinSchwelle = 0.15) {
   let summe = 0;
   for (let i = 0; i < x.length; i++) summe += x[i] * x[i];
   const rms = Math.sqrt(summe / x.length);
   const db = 20 * Math.log10(Math.max(rms, 1e-7));
-  const pegel = Math.max(0, Math.min(1, (db + 60) / 50));
+  // Pegel ab der Schwelle gemessen: Wer empfindlich stellt, wird auch bei leisem Singen „voll“ angezeigt
+  const pegel = Math.max(0, Math.min(1, (db - schwelleDB + 8) / 40));
   if (db <= schwelleDB) return { midi: null, pegel };
-  const f = yin(x, rate);
+  const f = yin(x, rate, yinSchwelle);
   if (!f) return { midi: null, pegel };
   const midi = 69 + 12 * Math.log2(f / 440);
   if (midi <= 30 || midi >= 96) return { midi: null, pegel };
   return { midi, pegel };
 }
 
-/** Mikrofon: ruft meldung(midi, pegel) etwa 45-mal pro Sekunde auf. */
+/** Mikrofon: ruft meldung(midi, pegel) etwa 90-mal pro Sekunde auf. */
 export class Mikrofon {
-  constructor(meldung, ctx = null) { this.meldung = meldung; this.fremderCtx = ctx; this.ctx = null; }
+  constructor(meldung, ctx = null) {
+    this.meldung = meldung; this.fremderCtx = ctx; this.ctx = null;
+    this.empfindlichkeit = gespeicherteEmpfindlichkeit();
+  }
+
+  /** Regler 0..1; wird gemerkt und gilt sofort. */
+  setzeEmpfindlichkeit(v) {
+    this.empfindlichkeit = Math.max(0, Math.min(1, v));
+    try { localStorage.setItem("bf-empf", String(this.empfindlichkeit)); } catch {}
+  }
 
   async starten() {
     // Wichtig für iPhone/iPad: Den Ton-Baustein sofort beim Antippen anlegen und starten.
@@ -74,8 +92,9 @@ export class Mikrofon {
       await Promise.race([anlauf || ctx.resume().catch(() => {}), new Promise((ok) => setTimeout(ok, 1500))]);
     }
     const quelle = ctx.createMediaStreamSource(strom);
-    const fenster = 2048, schritt = 1024;
-    const knoten = ctx.createScriptProcessor(schritt, 1, 1);
+    // kleineres Fenster und kürzerer Schritt: Ton wird schneller erkannt (ca. 90-mal pro Sekunde)
+    const fenster = 1536, schritt = 512;
+    const knoten = ctx.createScriptProcessor(512, 1, 1);
     let puffer = new Float32Array(0);
     knoten.onaudioprocess = (e) => {
       const neu = e.inputBuffer.getChannelData(0);
@@ -83,7 +102,8 @@ export class Mikrofon {
       p.set(puffer); p.set(neu, puffer.length);
       puffer = p;
       while (puffer.length >= fenster) {
-        const { midi, pegel } = analysieren(puffer.subarray(0, fenster), ctx.sampleRate);
+        const e_ = this.empfindlichkeit;
+        const { midi, pegel } = analysieren(puffer.subarray(0, fenster), ctx.sampleRate, schwelleAus(e_), 0.12 + 0.1 * e_);
         puffer = puffer.slice(schritt);
         this.meldung(midi, pegel);
       }
