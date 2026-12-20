@@ -266,50 +266,7 @@ const funk = new Buehnenfunk(raum, (art, id, d) => {
     const s = spiel.spieler.find((x) => x.id === id); if (s) { s.verbunden = false; spiel.aenderung(); }
   }
   if (art === "daten") empfangen(id, d);
-  if (art === "stimme") stimmeAnschliessen(id, d);
-  if (art === "stimmeWeg") stimmeTrennen(id);
 });
-
-// ---------- Gesangsstimme über die Lautsprecher (Standard: aus) ----------
-const lautsprecher = Object.assign({ an: false, lautstaerke: 0.6 }, JSON.parse(localStorage.getItem("bf-lautsprecher") || "{}"));
-const stimmen = new Map();
-let stimmGain = null;
-function stimmPegel() {
-  if (stimmGain) stimmGain.gain.setTargetAtTime(lautsprecher.an ? lautsprecher.lautstaerke : 0, tonKontext().currentTime, 0.05);
-}
-function stimmeAnschliessen(id, { strom, call }) {
-  stimmeTrennen(id);
-  const c = tonKontext();
-  if (!stimmGain) { stimmGain = c.createGain(); stimmGain.gain.value = 0; stimmGain.connect(c.destination); }
-  // Safari/Chrome lassen fremden Ton oft erst fließen, wenn er auch an einem (stummen) Audio-Element hängt
-  const el = new Audio(); el.muted = true; el.srcObject = strom; el.play().catch(() => {});
-  const quelle = c.createMediaStreamSource(strom);
-  quelle.connect(stimmGain);
-  stimmen.set(id, { el, quelle, call });
-  stimmPegel();
-}
-function stimmeTrennen(id) {
-  const s = stimmen.get(id); if (!s) return;
-  try { s.quelle.disconnect(); } catch {}
-  s.el.srcObject = null; stimmen.delete(id);
-}
-/** Gemessene Verzögerung Handy → iPad-Ausgang in ms (ohne AirPlay-Strecke, die kann der Browser nicht sehen). */
-async function stimmVerzoegerung() {
-  const werte = [];
-  for (const { call } of stimmen.values()) {
-    const pc = call?.peerConnection; if (!pc) continue;
-    let netz = 0, puffer = 0;
-    (await pc.getStats()).forEach((r) => {
-      if (r.type === "candidate-pair" && r.nominated && r.currentRoundTripTime != null) netz = r.currentRoundTripTime * 500;
-      if (r.type === "inbound-rtp" && r.kind === "audio" && r.jitterBufferEmittedCount) puffer = 1000 * r.jitterBufferDelay / r.jitterBufferEmittedCount;
-    });
-    const c = tonKontext();
-    werte.push(Math.round(netz + puffer + 1000 * ((c.baseLatency || 0) + (c.outputLatency || 0)) + 25));  // +25 ms Aufnahme und Kodierung am Handy (Schätzung)
-  }
-  return werte.length ? Math.max(...werte) : null;
-}
-let stimmVerzMS = null;
-setInterval(async () => { if (stimmen.size) { stimmVerzMS = await stimmVerzoegerung().catch(() => null); } else stimmVerzMS = null; }, 2000);
 funk.starten().catch((e) => $("funkInfo").textContent = "Keine Verbindung zum Internet (" + e.message + ")");
 
 function empfangen(id, d) {
@@ -348,10 +305,6 @@ function befehl(d) {
     case "entfernen": spiel.spielerEntfernen(d.id); break;
     case "neueParty": spiel.neueParty(); break;
     case "ipadMikro": ipadMikroSchalten(!!d.wert); break;
-    case "lautsprecher":
-      if (d.an != null) lautsprecher.an = !!d.an;
-      if (d.lautstaerke != null) lautsprecher.lautstaerke = Math.max(0, Math.min(1, Number(d.lautstaerke)));
-      localStorage.setItem("bf-lautsprecher", JSON.stringify(lautsprecher)); stimmPegel(); zustandSenden(true); break;
     case "loeschen": L.liedLoeschen(d.id).then(() => spiel.liederLaden()); break;
   }
 }
@@ -368,7 +321,6 @@ function zustandSenden(sofort = false) {
     zeit: spiel.liedzeit, dauer: spiel.abspieler?.dauer ?? spiel.lied?.dauer ?? 0,
     kannStimme: spiel.abspieler?.kannStimme ?? true,
     stimme: spiel.stimme, schwierigkeit: spiel.schwierigkeit, verzoegerungMS: spiel.verzoegerungMS, ipadMikro: !!ipadMikro,
-    lautsprecher: { ...lautsprecher, stimmen: stimmen.size, verzoegerungMS: stimmVerzMS },
     lieder: spiel.lieder.map((l) => ({ id: l.id, titel: l.titel, interpret: l.interpret, cover: l.coverURL || null, hatNoten: !!l.noten?.length, bestes: l.bestenliste?.[0] || null })),
     spieler: spiel.spieler.map((s) => ({ id: s.id, name: s.name, farbe: s.farbe, singtMit: s.singtMit, verbunden: s.verbunden, punkte: spiel.anzeigePunkte(s), gesamt: s.punkteGesamt, lieder: s.gesungeneLieder })),
     ergebnisse: spiel.phase === "ergebnis" ? spiel.letzteErgebnisse : null,

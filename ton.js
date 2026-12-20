@@ -65,7 +65,7 @@ export function analysieren(x, rate, schwelleDB = -48, yinSchwelle = 0.15) {
   return { midi, pegel };
 }
 
-/** Mikrofon: ruft meldung(midi, pegel) etwa 90-mal pro Sekunde auf. */
+/** Mikrofon: ruft meldung(midi, pegel) etwa 45-mal pro Sekunde auf. */
 export class Mikrofon {
   constructor(meldung, ctx = null) {
     this.meldung = meldung; this.fremderCtx = ctx; this.ctx = null;
@@ -92,9 +92,9 @@ export class Mikrofon {
       await Promise.race([anlauf || ctx.resume().catch(() => {}), new Promise((ok) => setTimeout(ok, 1500))]);
     }
     const quelle = ctx.createMediaStreamSource(strom);
-    // kleineres Fenster und kürzerer Schritt: Ton wird schneller erkannt (ca. 90-mal pro Sekunde)
-    const fenster = 1536, schritt = 512;
-    const knoten = ctx.createScriptProcessor(512, 1, 1);
+    // kleineres Fenster und kürzerer Schritt: Ton wird schneller erkannt (ca. 45-mal pro Sekunde, mehr überlastet das iPad)
+    const fenster = 1536, schritt = 1024;
+    const knoten = ctx.createScriptProcessor(1024, 1, 1);
     let puffer = new Float32Array(0);
     knoten.onaudioprocess = (e) => {
       const neu = e.inputBuffer.getChannelData(0);

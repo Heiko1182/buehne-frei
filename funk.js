@@ -38,13 +38,6 @@ export class Buehnenfunk {
       c.on("close", () => { if (this.verbindungen.get(c.peer) === c) { this.verbindungen.delete(c.peer); this.ereignis("getrennt", c.peer); } });
       c.on("error", () => {});
     });
-    // Gesangsstimme eines Handys (Ton-Leitung), damit sie über die Lautsprecher mitlaufen kann
-    peer.on("call", (call) => {
-      call.answer();
-      call.on("stream", (strom) => this.ereignis("stimme", call.peer, { strom, call }));
-      call.on("close", () => this.ereignis("stimmeWeg", call.peer));
-      call.on("error", () => {});
-    });
     peer.on("disconnected", () => setTimeout(() => !peer.destroyed && peer.reconnect(), 2000));
     peer.on("error", (e) => {
       // Raum noch vom letzten Öffnen belegt: kurz warten und neu versuchen
@@ -87,23 +80,10 @@ export class Handyfunk {
     if (this.conn?.open) return;
     const c = this.peer.connect(PRAEFIX + this.raum, { reliable: true, serialization: "json" });
     this.conn = c;
-    c.on("open", () => { this.ereignis("verbunden"); this.anrufen(); });
+    c.on("open", () => this.ereignis("verbunden"));
     c.on("data", (d) => this.ereignis("daten", d));
     c.on("close", () => { this.ereignis("sucht"); setTimeout(() => this.verbinden(), 1500); });
   }
 
   senden(daten) { if (this.conn?.open) this.conn.send(daten); }
-
-  /** Mikrofon-Ton zur Bühne schicken (oder mit null beenden). */
-  stimmeSenden(strom) {
-    this.strom = strom;
-    if (!strom) { try { this.anruf?.close(); } catch {} this.anruf = null; return; }
-    this.anrufen();
-  }
-
-  anrufen() {
-    if (!this.strom || !this.peer || !this.conn?.open) return;
-    try { this.anruf?.close(); } catch {}
-    this.anruf = this.peer.call(PRAEFIX + this.raum, this.strom);
-  }
 }
