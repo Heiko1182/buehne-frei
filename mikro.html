@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1a0b2e">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Bühne frei · Mikro</title>
+<link rel="stylesheet" href="stil.css">
+<style>
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100dvh; padding: 24px; text-align: center; }
+  h1 { font-size: 34px; margin: 0 0 6px; }
+  .klein { opacity: .7; font-size: 15px; }
+  #start { width: 100%; max-width: 360px; }
+  input { width: 100%; max-width: 360px; font-size: 20px; padding: 14px 16px; border-radius: 14px; border: 1px solid #ffffff33; background: #ffffff14; color: white; margin: 18px 0 14px; text-align: center; }
+  #ring { width: 220px; height: 220px; border-radius: 50%; display: grid; place-items: center; margin: 26px auto 10px; border: 6px solid var(--farbe); box-shadow: 0 0 0 0 var(--farbe); transition: box-shadow .08s; }
+  #ring.trifft { background: color-mix(in srgb, var(--farbe) 30%, transparent); }
+  #note { font-size: 64px; font-weight: 900; }
+  #punkte { font-size: 42px; font-weight: 800; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  #status { margin-top: 10px; }
+  #singen { display: none; width: 100%; }
+</style>
+</head>
+<body style="--farbe:#33bfff">
+  <div id="start">
+    <h1>🎤 Bühne frei</h1>
+    <div class="klein">Dein Handy wird zum Mikrofon</div>
+    <input id="name" placeholder="Dein Name" maxlength="16" autocomplete="nickname">
+    <button id="los" class="knopf gross">Mikro einschalten</button>
+    <p class="klein" id="hinweis"></p>
+  </div>
+  <div id="singen">
+    <div id="wer" class="klein"></div>
+    <div id="ring"><div><div id="note">–</div></div></div>
+    <div id="punkte">0</div>
+    <div id="lied" class="klein"></div>
+    <div id="status" class="klein">Verbinde …</div>
+  </div>
+<script type="module">
+import { Mikrofon, tonname } from "./ton.js";
+import { Handyfunk } from "./funk.js";
+
+const $ = (id) => document.getElementById(id);
+const raum = new URLSearchParams(location.search).get("r");
+const FARBEN = ["#33bfff", "#ff598c", "#8cf259", "#ffbf33", "#bf80ff", "#4dffd9"];
+$("name").value = localStorage.getItem("bf-name") || "";
+if (!raum) $("hinweis").textContent = "Bitte den QR-Code am Fernseher scannen.";
+
+let funk, mikro, sperre;
+async function wachHalten() {
+  try { sperre = await navigator.wakeLock?.request("screen"); } catch {}
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && mikro) wachHalten(); });
+
+$("los").onclick = async () => {
+  if (!raum) return;
+  const name = $("name").value.trim() || "Gast";
+  localStorage.setItem("bf-name", name);
+  try {
+    mikro = new Mikrofon((midi, pegel) => {
+      $("ring").style.boxShadow = `0 0 ${10 + pegel * 60}px ${pegel * 18}px var(--farbe)`;
+      $("note").textContent = midi ? tonname(midi) : "–";
+      funk?.senden({ art: "ton", midi: midi ?? null, pegel });
+    });
+    await mikro.starten();
+  } catch (e) {
+    $("hinweis").textContent = "Mikrofon nicht erlaubt. In Safari: aA › Website-Einstellungen › Mikrofon › Erlauben.";
+    return;
+  }
+  wachHalten();
+  $("start").style.display = "none";
+  $("singen").style.display = "block";
+  $("wer").textContent = name;
+  funk = new Handyfunk(raum, (art, d) => {
+    if (art === "sucht") $("status").textContent = "Suche die Bühne …";
+    if (art === "keine-buehne") $("status").textContent = "Bühne nicht gefunden. Ist sie am iPad geöffnet?";
+    if (art === "verbunden") { $("status").textContent = "Verbunden ✓"; funk.senden({ art: "hallo", name, rolle: "mikro" }); }
+    if (art === "fehler") $("status").textContent = "Verbindungsproblem (" + d + "), versuche neu …";
+    if (art === "daten") {
+      if (d.farbe != null) document.body.style.setProperty("--farbe", FARBEN[d.farbe % FARBEN.length]);
+      if (d.art === "punkte") {
+        $("punkte").textContent = d.punkte ?? 0;
+        $("ring").classList.toggle("trifft", !!d.treffer);
+        $("lied").textContent = d.lied ? "♪ " + d.lied : "";
+      }
+    }
+  });
+  funk.starten();
+};
+</script>
+</body>
+</html>

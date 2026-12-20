@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fernbedienung">
+<meta name="theme-color" content="#1a0b2e">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Bühne frei · Fernbedienung</title>
+<link rel="stylesheet" href="stil.css">
+<style>
+  body { padding: max(14px, env(safe-area-inset-top)) 16px calc(84px + env(safe-area-inset-bottom)); }
+  header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  header h1 { font-size: 24px; margin: 0; }
+  #status { margin-left: auto; font-size: 13px; opacity: .75; }
+  .seite { display: none; } .seite.an { display: block; }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: #120822ee; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid #ffffff1a; }
+  nav button { flex: 1; background: none; border: 0; color: #fff9; font: inherit; font-size: 13px; font-weight: 700; padding: 6px; }
+  nav button b { display: block; font-size: 22px; }
+  nav button.an { color: #ff7ab5; }
+  .zeile { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 14px; background: #ffffff0e; margin-bottom: 8px; }
+  .zeile:active { background: #ffffff22; }
+  .zeile img, .zeile .ph { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; background: linear-gradient(135deg, #8b3dff, #ff4f9a); display: grid; place-items: center; flex: none; }
+  .zeile .tx { min-width: 0; flex: 1; }
+  .zeile .tx b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .zeile .tx span { font-size: 13px; opacity: .7; }
+  .zeile .weg { background: #d03050; border: 0; color: white; border-radius: 10px; padding: 8px 10px; font-weight: 700; display: none; }
+  .bearbeiten .zeile .weg { display: block; }
+  .karte { background: #ffffff0e; border-radius: 18px; padding: 16px; margin-bottom: 12px; }
+  .karte h2 { margin: 0 0 4px; font-size: 22px; }
+  .knoepfe { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .knoepfe.vier { grid-template-columns: repeat(4, 1fr); }
+  .knoepfe .knopf { padding: 14px 6px; font-size: 16px; }
+  input[type=range] { width: 100%; accent-color: #ff4f9a; height: 34px; }
+  .klein { font-size: 13px; opacity: .7; }
+  .bar { height: 6px; background: #ffffff22; border-radius: 9px; overflow: hidden; margin-top: 10px; }
+  .bar div { height: 100%; background: #fff; width: 0; }
+  .schalter { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid #ffffff12; }
+  .schalter:last-child { border: 0; }
+  input[type=checkbox] { width: 26px; height: 26px; accent-color: #ff4f9a; }
+  select, .feld { font: inherit; font-size: 16px; background: #ffffff18; color: white; border: 0; border-radius: 10px; padding: 8px 10px; }
+  .punkt { width: 14px; height: 14px; border-radius: 50%; display: inline-block; flex: none; }
+  #meinMikro { display: none; text-align: center; }
+  #meinTon { font-size: 34px; font-weight: 900; }
+</style>
+</head>
+<body>
+<header><h1>🎤 Bühne frei</h1><span id="status">Verbinde …</span></header>
+
+<section id="s-lieder" class="seite an">
+  <div style="display:flex;align-items:center;margin-bottom:8px"><span class="klein" id="anzahl"></span>
+    <button class="knopf leise" style="margin-left:auto;padding:6px 12px;font-size:14px" id="bearbeitenKnopf">Bearbeiten</button></div>
+  <div id="liste"></div>
+</section>
+
+<section id="s-jetzt" class="seite">
+  <div class="karte" id="jetztKarte">
+    <div class="klein" id="jetztPhase">Gerade läuft nichts</div>
+    <h2 id="jetztTitel">–</h2>
+    <div class="klein" id="jetztInterpret"></div>
+    <div class="bar"><div id="jetztBalken"></div></div>
+    <div class="knoepfe">
+      <button class="knopf" id="bPause">Pause</button>
+      <button class="knopf leise" id="bWerten">Werten</button>
+      <button class="knopf leise" id="bAbbruch">Abbrechen</button>
+    </div>
+  </div>
+  <div class="karte">
+    <b>Originalstimme</b> <span class="klein" id="stimmeWert"></span>
+    <input type="range" id="stimme" min="0" max="1" step="0.01">
+    <div style="display:flex;justify-content:space-between" class="klein"><span>nur ich</span><span>singt voll mit</span></div>
+    <div class="klein" id="stimmeHinweis" style="display:none;margin-top:6px">Bei diesem Lied lässt sich die Stimme nicht regeln.</div>
+  </div>
+  <div class="karte">
+    <b>Text-Timing</b> <span class="klein" id="versatzWert"></span>
+    <div class="klein">Kommt der Text zu spät: „früher“ tippen.</div>
+    <div class="knoepfe vier">
+      <button class="knopf leise" data-v="-1">−1 s</button>
+      <button class="knopf leise" data-v="-0.1">−0,1</button>
+      <button class="knopf leise" data-v="0.1">+0,1</button>
+      <button class="knopf leise" data-v="1">+1 s</button>
+    </div>
+  </div>
+  <div class="karte" id="ergebnisKarte" style="display:none"></div>
+</section>
+
+<section id="s-mikros" class="seite">
+  <div class="karte">
+    <div class="schalter"><div><b>Ich singe auch</b><div class="klein">Dieses Handy ist zugleich Mikro</div></div><input type="checkbox" id="ichSinge"></div>
+    <div id="meinMikro"><div id="meinTon">–</div><div class="klein" id="meinePunkte"></div></div>
+    <div class="schalter"><div><b>iPad-Mikrofon</b><div class="klein">Das iPad hört selbst zu (<i>unbestätigt</i> mit AirPlay)</div></div><input type="checkbox" id="ipadMikro"></div>
+  </div>
+  <div class="karte"><b>Mikros</b><div class="klein">Haken = singt beim nächsten Lied mit</div><div id="spieler"></div></div>
+  <div class="karte">
+    <div class="schalter"><b>Wertung</b><select id="schwierigkeit"><option value="leicht">Leicht</option><option value="mittel">Mittel</option><option value="schwer">Schwer</option></select></div>
+    <div style="padding-top:10px"><b>Mikro-Verzögerung</b> <span class="klein" id="verzWert"></span>
+      <input type="range" id="verz" min="0" max="1500" step="10">
+      <div class="klein">Erscheinen die gesungenen Balken zu spät, Wert erhöhen; zu früh, verringern.</div></div>
+  </div>
+  <div class="karte"><b>Party</b><div id="party" style="margin:8px 0"></div><button class="knopf leise" id="neueParty">Neue Party (Punkte auf 0)</button></div>
+</section>
+
+<nav>
+  <button data-s="lieder" class="an"><b>♫</b>Lieder</button>
+  <button data-s="jetzt"><b>▶︎</b>Jetzt</button>
+  <button data-s="mikros"><b>🎤</b>Mikros & Party</button>
+</nav>
+
+<script type="module">
+import { Handyfunk } from "./funk.js";
+import { Mikrofon, tonname } from "./ton.js";
+const FARBEN = ["#33bfff", "#ff598c", "#8cf259", "#ffbf33", "#bf80ff", "#4dffd9"];
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const raum = new URLSearchParams(location.search).get("r");
+let z = null, mikro = null, letztePhase = null;
+
+function seite(n) {
+  document.querySelectorAll(".seite").forEach((s) => s.classList.toggle("an", s.id === "s-" + n));
+  document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("an", b.dataset.s === n));
+}
+document.querySelectorAll("nav button").forEach((b) => b.onclick = () => seite(b.dataset.s));
+
+if (!raum) $("status").textContent = "Bitte QR-Code „Fernbedienung“ scannen";
+const name = () => localStorage.getItem("bf-name") || "Heiko";
+const funk = new Handyfunk(raum, (art, d) => {
+  if (art === "sucht") $("status").textContent = "Suche die Bühne …";
+  if (art === "keine-buehne") $("status").textContent = "Bühne nicht gefunden – ist sie am iPad offen?";
+  if (art === "verbunden") { $("status").textContent = "Verbunden ✓"; hallo(); }
+  if (art === "fehler") $("status").textContent = "Verbindungsproblem (" + d + ")";
+  if (art === "daten") {
+    if (d.art === "zustand") { z = d; zeichnen(); }
+    if (d.art === "punkte") $("meinePunkte").textContent = (d.punkte ?? 0) + " Punkte" + (d.treffer ? " · trifft!" : "");
+  }
+});
+if (raum) funk.starten();
+function hallo() { funk.senden({ art: "hallo", fernbedienung: true, mikro: !!mikro, name: name() }); }
+const befehl = (b, extra = {}) => funk.senden({ art: "befehl", befehl: b, ...extra });
+
+// ---------- Anzeige ----------
+function zeichnen() {
+  if (!z) return;
+  // Lieder
+  $("anzahl").textContent = z.lieder.length + " Lieder auf dem iPad";
+  const html = z.lieder.length ? z.lieder.map((l) => `<div class="zeile" data-id="${esc(l.id)}">
+      ${l.cover ? `<img src="${esc(l.cover)}" alt="">` : `<div class="ph">🎤</div>`}
+      <div class="tx"><b>${esc(l.titel)}</b><span>${esc(l.interpret)}${l.bestes ? ` · 🏆 ${l.bestes.punkte} ${esc(l.bestes.name)}` : ""}${l.hatNoten ? "" : " · freie Wertung"}</span></div>
+      <button class="weg" data-weg="${esc(l.id)}">Löschen</button></div>`).join("")
+    : `<div class="klein" style="padding:20px;text-align:center">Noch keine Lieder. Am iPad „＋ Lieder hinzufügen“ tippen.</div>`;
+  if ($("liste").dataset.h !== html) { $("liste").innerHTML = html; $("liste").dataset.h = html; }
+
+  // Jetzt
+  const p = z.phase;
+  $("jetztPhase").textContent = { auswahl: "Gerade läuft nichts", laedt: "Lied wird geladen …", singt: "Läuft", pause: "Pause", ergebnis: "Ergebnis" }[p];
+  $("jetztTitel").textContent = z.lied?.titel || "–";
+  $("jetztInterpret").textContent = z.lied?.interpret || "";
+  $("jetztBalken").style.width = z.dauer ? Math.min(100, Math.max(0, z.zeit / z.dauer * 100)) + "%" : "0";
+  $("bPause").textContent = p === "pause" ? "Weiter" : "Pause";
+  const laeuft = p === "singt" || p === "pause";
+  for (const id of ["bPause", "bWerten", "bAbbruch"]) $(id).disabled = !laeuft;
+  if (document.activeElement !== $("stimme")) $("stimme").value = z.stimme;
+  $("stimmeWert").textContent = Math.round(z.stimme * 100) + " %";
+  $("stimmeHinweis").style.display = z.kannStimme ? "none" : "block";
+  $("versatzWert").textContent = z.lied ? (z.lied.textVersatz > 0 ? "+" : "") + z.lied.textVersatz.toFixed(1).replace(".", ",") + " s" : "";
+  const ek = $("ergebnisKarte");
+  if (p === "ergebnis" && z.ergebnisse) {
+    ek.style.display = "block";
+    ek.innerHTML = `<b>Ergebnis</b>` + z.ergebnisse.map((e, i) => `<div class="schalter"><span>${i === 0 ? "👑" : i + 1 + "."} <span style="color:${FARBEN[e.farbe % 6]}">${esc(e.name)}</span></span><b>${e.punkte}</b></div>`).join("")
+      + `<button class="knopf gross" style="margin-top:10px" id="weiter">Nächstes Lied</button>`;
+    $("weiter").onclick = () => { befehl("zurueck"); seite("lieder"); };
+  } else ek.style.display = "none";
+  if (p !== letztePhase) { if (p === "singt" && letztePhase !== "pause") seite("jetzt"); letztePhase = p; }
+
+  // Mikros
+  $("ipadMikro").checked = z.ipadMikro;
+  $("schwierigkeit").value = z.schwierigkeit;
+  if (document.activeElement !== $("verz")) $("verz").value = z.verzoegerungMS;
+  $("verzWert").textContent = z.verzoegerungMS + " ms";
+  const sp = z.spieler.length ? z.spieler.map((s) => `<div class="schalter"><span style="display:flex;gap:8px;align-items:center"><i class="punkt" style="background:${FARBEN[s.farbe % 6]}"></i>${esc(s.name)}${s.verbunden ? "" : ' <span class="klein">(getrennt)</span>'}</span>
+      <span style="display:flex;gap:10px;align-items:center"><input type="checkbox" data-mit="${esc(s.id)}" ${s.singtMit ? "checked" : ""}><button class="knopf leise" style="padding:6px 10px;font-size:13px" data-entf="${esc(s.id)}">✕</button></span></div>`).join("")
+    : `<div class="klein" style="padding-top:8px">Noch keine Mikros. Gäste scannen am Fernseher den Code „Mitsingen“.</div>`;
+  if ($("spieler").dataset.h !== sp) { $("spieler").innerHTML = sp; $("spieler").dataset.h = sp; }
+  const party = [...z.spieler].sort((a, b) => b.gesamt - a.gesamt).filter((s) => s.lieder > 0);
+  $("party").innerHTML = party.length ? party.map((s, i) => `<div class="schalter"><span>${i === 0 ? "👑" : i + 1 + "."} ${esc(s.name)} <span class="klein">${s.lieder} Lieder</span></span><b>${s.gesamt}</b></div>`).join("") : `<span class="klein">Noch keine Punkte.</span>`;
+}
+
+// ---------- Bedienung ----------
+$("liste").onclick = (e) => {
+  const weg = e.target.dataset?.weg;
+  if (weg) { const l = z.lieder.find((x) => x.id === weg); if (confirm(`„${l?.titel}“ vom iPad löschen?`)) befehl("loeschen", { id: weg }); return; }
+  const k = e.target.closest(".zeile"); if (k && !$("s-lieder").classList.contains("bearbeiten")) befehl("starten", { id: k.dataset.id });
+};
+$("bearbeitenKnopf").onclick = () => { const b = $("s-lieder").classList.toggle("bearbeiten"); $("bearbeitenKnopf").textContent = b ? "Fertig" : "Bearbeiten"; };
+$("bPause").onclick = () => befehl("pause");
+$("bWerten").onclick = () => befehl("beenden");
+$("bAbbruch").onclick = () => { if (confirm("Lied abbrechen (ohne Wertung)?")) befehl("zurueck"); };
+$("stimme").oninput = (e) => { befehl("stimme", { wert: Number(e.target.value) }); $("stimmeWert").textContent = Math.round(e.target.value * 100) + " %"; };
+document.querySelectorAll("[data-v]").forEach((b) => b.onclick = () => befehl("versatz", { wert: Number(b.dataset.v) }));
+$("ipadMikro").onchange = (e) => befehl("ipadMikro", { wert: e.target.checked });
+$("schwierigkeit").onchange = (e) => befehl("schwierigkeit", { wert: e.target.value });
+$("verz").oninput = (e) => { befehl("verzoegerung", { wert: Number(e.target.value) }); $("verzWert").textContent = e.target.value + " ms"; };
+$("neueParty").onclick = () => { if (confirm("Alle Party-Punkte auf 0 setzen?")) befehl("neueParty"); };
+$("spieler").onclick = (e) => {
+  const mit = e.target.dataset?.mit; if (mit) befehl("singtMit", { id: mit, wert: e.target.checked });
+  const entf = e.target.dataset?.entf; if (entf) befehl("entfernen", { id: entf });
+};
+
+let sperre;
+$("ichSinge").onchange = async (e) => {
+  if (e.target.checked) {
+    const n = prompt("Dein Name zum Singen?", name()); if (n) localStorage.setItem("bf-name", n.slice(0, 16));
+    mikro = new Mikrofon((midi, pegel) => { $("meinTon").textContent = midi ? tonname(midi) : "–"; funk.senden({ art: "ton", midi: midi ?? null, pegel }); });
+    try { await mikro.starten(); } catch { mikro = null; e.target.checked = false; alert("Mikrofon nicht erlaubt. In Safari: aA › Website-Einstellungen › Mikrofon › Erlauben."); return; }
+    try { sperre = await navigator.wakeLock?.request("screen"); } catch {}
+    $("meinMikro").style.display = "block";
+  } else {
+    mikro?.stoppen(); mikro = null; $("meinMikro").style.display = "none"; sperre?.release?.();
+  }
+  hallo();
+};
+</script>
+</body>
+</html>

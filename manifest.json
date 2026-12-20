@@ -1,0 +1,10 @@
+{
+  "name": "Bühne frei",
+  "short_name": "Bühne frei",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#1a0b2e",
+  "theme_color": "#1a0b2e",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}

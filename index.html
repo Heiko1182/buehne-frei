@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bühne frei">
+<meta name="theme-color" content="#1a0b2e">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<title>Bühne frei</title>
+<link rel="stylesheet" href="stil.css">
+<style>
+  body { overflow: hidden; height: 100dvh; }
+  .bild { position: fixed; inset: 0; display: none; }
+  .bild.an { display: flex; }
+  #hintergrund { position: fixed; inset: -40px; background-size: cover; background-position: center; filter: blur(40px) brightness(.35) saturate(1.3); opacity: 0; transition: opacity .8s; }
+  #hintergrund.an { opacity: 1; }
+
+  /* Start */
+  #entsperren { align-items: center; justify-content: center; flex-direction: column; gap: 18px; text-align: center; z-index: 50; background: inherit; }
+  .titel { font-size: clamp(48px, 9vw, 110px); font-weight: 900; margin: 0; text-shadow: 0 0 40px #ff4f9acc; letter-spacing: -1px; }
+
+  /* Warten */
+  #warten { flex-direction: column; padding: max(20px, env(safe-area-inset-top)) 28px 20px; gap: 16px; }
+  #warten .kopf { display: flex; align-items: center; gap: 24px; }
+  #warten .titel { font-size: clamp(40px, 6vw, 76px); }
+  .qrs { display: flex; gap: 18px; margin-left: auto; }
+  .qr { background: #ffffff12; border-radius: 18px; padding: 10px 12px; display: flex; gap: 12px; align-items: center; }
+  .qr svg, .qr img { width: clamp(90px, 12vw, 140px); height: auto; background: white; border-radius: 8px; padding: 4px; display: block; }
+  .qr b { display: block; font-size: 18px; }
+  .qr span { font-size: 13px; opacity: .7; }
+  #spielerleiste { display: flex; gap: 12px; flex-wrap: wrap; min-height: 10px; }
+  .chip { background: #ffffff14; border-radius: 99px; padding: 8px 14px 8px 10px; display: flex; gap: 8px; align-items: center; font-weight: 700; }
+  .chip i { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+  .chip.aus { opacity: .35; }
+  .chip small { opacity: .7; font-weight: 600; }
+  #liste { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; align-content: start; padding-bottom: 20px; -webkit-overflow-scrolling: touch; }
+  .karte { background: #ffffff10; border-radius: 18px; overflow: hidden; cursor: pointer; }
+  .karte:active { transform: scale(.97); }
+  .karte .cover { aspect-ratio: 1; background: linear-gradient(135deg, #8b3dff, #ff4f9a); background-size: cover; background-position: center; display: grid; place-items: center; font-size: 54px; }
+  .karte .t { padding: 8px 12px 0; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .karte .i { padding: 0 12px 10px; font-size: 13px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .leer { grid-column: 1 / -1; text-align: center; opacity: .75; padding: 30px; line-height: 1.5; }
+  .fuss { display: flex; gap: 10px; align-items: center; font-size: 13px; opacity: .8; }
+
+  /* Singen */
+  #singen { flex-direction: column; padding: max(16px, env(safe-area-inset-top)) 3vw 4vh; }
+  .liedkopf { display: flex; align-items: flex-start; gap: 16px; }
+  .liedkopf .wer { min-width: 0; }
+  .liedkopf .wer b { font-size: clamp(20px, 2.6vw, 34px); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .liedkopf .wer span { opacity: .75; font-size: clamp(14px, 1.6vw, 20px); }
+  #punkteleiste { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+  .punkt { background: #00000055; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-radius: 99px; padding: 6px 14px 6px 10px; display: flex; gap: 8px; align-items: center; }
+  .punkt i { width: 14px; height: 14px; border-radius: 50%; transition: transform .1s, box-shadow .1s; }
+  .punkt.trifft i { transform: scale(1.45); }
+  .punkt small { display: block; font-size: 12px; font-weight: 700; opacity: .85; }
+  .punkt strong { font-size: clamp(18px, 2.2vw, 28px); font-variant-numeric: tabular-nums; }
+  #fortschritt { height: 5px; background: #ffffff26; border-radius: 9px; margin: 12px 0 10px; overflow: hidden; }
+  #fortschritt div { height: 100%; width: 0; background: #ffffffb3; }
+  #bahnRahmen { position: relative; flex: 0 0 46%; background: #00000040; border-radius: 24px; overflow: hidden; }
+  #bahn { width: 100%; height: 100%; display: block; }
+  #bahnHinweis { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); padding: 8px 16px; border-radius: 99px; font-weight: 700; font-size: 15px; white-space: nowrap; display: none; }
+  #text { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 2vh; text-shadow: 0 2px 10px #000b; }
+  #zeile1 { font-size: clamp(26px, 5.2vh, 64px); font-weight: 900; line-height: 1.15; }
+  #zeile2 { font-size: clamp(18px, 3.6vh, 44px); font-weight: 700; opacity: .55; line-height: 1.15; }
+  #zeile1 .g { color: #59d9ff; }
+  .countdown { display: inline-flex; gap: 16px; }
+  .countdown i { width: 22px; height: 22px; border-radius: 50%; background: #ffffff40; }
+  .countdown i.an { background: #ffffffe6; }
+  #pauseSchild { position: absolute; inset: 0; display: none; place-items: center; font-size: 80px; font-weight: 900; }
+  #pauseSchild span { background: #000a; padding: 20px 50px; border-radius: 30px; }
+
+  /* Ergebnis */
+  #ergebnis { flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 40px; text-align: center; }
+  #ergebnis .krone { font-size: 70px; filter: drop-shadow(0 0 20px gold); }
+  #ergebnis .sieger { font-size: clamp(40px, 7vw, 76px); font-weight: 900; }
+  #ergebnisListe { width: min(800px, 100%); display: flex; flex-direction: column; gap: 10px; }
+  .erg { position: relative; height: 54px; border-radius: 14px; background: #ffffff10; display: flex; align-items: center; padding: 0 20px; font-size: 22px; font-weight: 700; overflow: hidden; }
+  .erg .balken { position: absolute; inset: 0 auto 0 0; opacity: .45; border-radius: 14px; }
+  .erg span { position: relative; }
+  .erg .p { margin-left: auto; font-variant-numeric: tabular-nums; }
+
+  /* Steuerung am iPad (erscheint nur kurz) */
+  #steuer { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 30; background: #000c; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-radius: 22px; padding: 14px 18px; display: none; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; max-width: 96vw; }
+  #steuer.an { display: flex; }
+  #steuer label { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+  input[type=range] { width: 160px; accent-color: #ff4f9a; }
+  #laden { z-index: 40; background: #000a; align-items: center; justify-content: center; font-size: 28px; font-weight: 800; }
+  #meldung { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); background: #000d; padding: 12px 20px; border-radius: 14px; z-index: 60; display: none; max-width: 90vw; text-align: center; }
+</style>
+</head>
+<body>
+<div id="hintergrund"></div>
+
+<div id="entsperren" class="bild an">
+  <h1 class="titel">Bühne frei</h1>
+  <p style="opacity:.8;max-width:520px;line-height:1.5">Einmal tippen, damit die Bühne Musik abspielen darf.<br>Dann das iPad zum Apple TV spiegeln.</p>
+  <button class="knopf gross" style="max-width:360px" id="losKnopf">Bühne öffnen</button>
+</div>
+
+<div id="warten" class="bild">
+  <div class="kopf">
+    <h1 class="titel">Bühne frei</h1>
+    <div class="qrs">
+      <div class="qr"><div id="qrMikro"></div><div><b>Mitsingen</b><span>Handy-Kamera auf<br>den Code halten</span></div></div>
+      <div class="qr"><div id="qrFern"></div><div><b>Fernbedienung</b><span>Lieder wählen<br>und regeln</span></div></div>
+    </div>
+  </div>
+  <div id="spielerleiste"></div>
+  <div id="liste"></div>
+  <div class="fuss">
+    <button class="knopf leise" id="hinzuKnopf">＋ Lieder hinzufügen</button>
+    <input type="file" id="dateiwahl" multiple hidden>
+    <button class="knopf leise" id="ipadMikroKnopf">iPad-Mikro: aus</button>
+    <span id="speicherInfo"></span>
+    <span style="margin-left:auto" id="funkInfo">Verbinde …</span>
+  </div>
+</div>
+
+<div id="singen" class="bild">
+  <div class="liedkopf">
+    <div class="wer"><b id="liedTitel"></b><span id="liedInterpret"></span></div>
+    <div id="punkteleiste"></div>
+  </div>
+  <div id="fortschritt"><div></div></div>
+  <div id="bahnRahmen"><canvas id="bahn"></canvas><div id="bahnHinweis"></div></div>
+  <div id="text"><div id="zeile1"></div><div id="zeile2"></div></div>
+  <div id="pauseSchild"><span>Pause</span></div>
+</div>
+
+<div id="ergebnis" class="bild">
+  <div id="ergLied" style="font-size:24px;opacity:.8"></div>
+  <div id="ergSieger"></div>
+  <div id="ergebnisListe"></div>
+  <div id="ergParty" style="font-size:20px;font-weight:700"></div>
+  <button class="knopf" id="weiterKnopf">Weiter</button>
+</div>
+
+<div id="steuer">
+  <button class="knopf leise" id="sPause">Pause</button>
+  <button class="knopf leise" id="sEnde">Werten</button>
+  <button class="knopf leise" id="sAbbruch">Abbrechen</button>
+  <label>Originalstimme <input type="range" id="sStimme" min="0" max="1" step="0.01"></label>
+  <label>Text <button class="knopf leise" data-v="-0.5">−0,5</button><button class="knopf leise" data-v="0.5">+0,5</button></label>
+</div>
+<div id="laden" class="bild">Lied wird geladen …</div>
+<div id="meldung"></div>
+
+<script type="module">
+import { Spiel, FARBEN } from "./spiel.js";
+import { tonEntsperren } from "./abspieler.js";
+import { Buehnenfunk, zufallsID } from "./funk.js";
+import { Mikrofon } from "./ton.js";
+import * as L from "./lieder.js";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const raum = localStorage.getItem("bf-raum") || zufallsID();
+localStorage.setItem("bf-raum", raum);
+const basis = location.href.replace(/[^/]*([?#].*)?$/, "");
+
+let geplant = false;
+const spiel = new Spiel(() => { if (!geplant) { geplant = true; requestAnimationFrame(() => { geplant = false; zeichneAlles(); }); } zustandSenden(); });
+window.spiel = spiel; // zum Prüfen
+
+// ---------- Meldungen ----------
+let meldTimer;
+function melden(text, ms = 4000) {
+  $("meldung").textContent = text; $("meldung").style.display = "block";
+  clearTimeout(meldTimer); meldTimer = setTimeout(() => $("meldung").style.display = "none", ms);
+}
+
+// ---------- Start ----------
+let sperre;
+async function wachHalten() { try { sperre = await navigator.wakeLock?.request("screen"); } catch {} }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { wachHalten(); tonEntsperren().catch(() => {}); } });
+
+$("losKnopf").onclick = async () => {
+  await tonEntsperren().catch(() => {});
+  wachHalten();
+  L.dauerhaftSpeichern();
+  $("entsperren").classList.remove("an");
+  zeichneAlles();
+};
+
+// ---------- QR-Codes ----------
+async function qrZeichnen() {
+  await new Promise((ok) => {
+    if (window.qrcode) return ok();
+    const s = document.createElement("script"); s.src = "https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"; s.onload = ok; s.onerror = ok;
+    document.head.appendChild(s);
+  });
+  for (const [ziel, seite] of [["qrMikro", "mikro.html"], ["qrFern", "fernbedienung.html"]]) {
+    const url = basis + seite + "?r=" + raum;
+    $(ziel).title = url;
+    if (!window.qrcode) { $(ziel).textContent = url; continue; }
+    const q = window.qrcode(0, "M"); q.addData(url); q.make();
+    $(ziel).innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  }
+}
+qrZeichnen();
+
+// ---------- Lieder hinzufügen ----------
+$("hinzuKnopf").onclick = () => $("dateiwahl").click();
+$("dateiwahl").onchange = async (e) => {
+  const dateien = [...e.target.files];
+  e.target.value = "";
+  let ok = 0; const fehler = [];
+  for (const [i, f] of dateien.entries()) {
+    melden(`Lied ${i + 1} von ${dateien.length} wird gespeichert …`, 60000);
+    try { await L.paketEinlesen(f); ok++; } catch (err) { fehler.push(f.name); }
+  }
+  await spiel.liederLaden();
+  const persist = await L.dauerhaftSpeichern();
+  melden(`${ok} Lied${ok === 1 ? "" : "er"} hinzugefügt` + (fehler.length ? `. Nicht lesbar: ${fehler.join(", ")}` : "") + (persist === false ? ". Tipp: Seite zum Home-Bildschirm hinzufügen, damit die Lieder sicher gespeichert bleiben." : ""), 7000);
+};
+
+// ---------- iPad-Mikro ----------
+let ipadMikro = null;
+async function ipadMikroSchalten(an) {
+  if (an && !ipadMikro) {
+    const s = spiel.spielerHolen("ipad", "iPad-Mikro");
+    ipadMikro = new Mikrofon((midi, pegel) => spiel.werte(s, midi, pegel));
+    try { await ipadMikro.starten(); } catch { melden("Mikrofon nicht erlaubt"); ipadMikro = null; spiel.spielerEntfernen("ipad"); }
+  } else if (!an && ipadMikro) {
+    ipadMikro.stoppen(); ipadMikro = null; spiel.spielerEntfernen("ipad");
+  }
+  $("ipadMikroKnopf").textContent = "iPad-Mikro: " + (ipadMikro ? "an" : "aus");
+  zustandSenden();
+}
+$("ipadMikroKnopf").onclick = () => ipadMikroSchalten(!ipadMikro);
+
+// ---------- Verbindung zu den Handys ----------
+const fernbedienungen = new Set();
+const zaehler = new Map();
+const funk = new Buehnenfunk(raum, (art, id, d) => {
+  if (art === "bereit") $("funkInfo").textContent = "Bereit für Handys ✓";
+  if (art === "fehler") $("funkInfo").textContent = "Verbindung: " + d;
+  if (art === "getrennt") {
+    fernbedienungen.delete(id);
+    const s = spiel.spieler.find((x) => x.id === id); if (s) { s.verbunden = false; spiel.aenderung(); }
+  }
+  if (art === "daten") empfangen(id, d);
+});
+funk.starten().catch((e) => $("funkInfo").textContent = "Keine Verbindung zum Internet (" + e.message + ")");
+
+function empfangen(id, d) {
+  if (!d || typeof d !== "object") return;
+  if (d.art === "hallo") {
+    if (d.fernbedienung) { fernbedienungen.add(id); zustandSenden(true); }
+    if (d.mikro) {
+      const s = spiel.spielerHolen(id, d.name);
+      funk.senden(id, { art: "willkommen", farbe: s.farbe, name: s.name });
+    } else if (spiel.spieler.some((s) => s.id === id)) spiel.spielerEntfernen(id);
+    return;
+  }
+  if (d.art === "ton") {
+    const s = spiel.spieler.find((x) => x.id === id); if (!s) return;
+    spiel.werte(s, d.midi, d.pegel ?? 0);
+    const n = (zaehler.get(id) || 0) + 1; zaehler.set(id, n);
+    if (n % 5 === 0) funk.senden(id, { art: "punkte", farbe: s.farbe, punkte: spiel.anzeigePunkte(s), treffer: s.trifft, lied: spiel.phase === "singt" ? spiel.lied?.titel : null });
+    return;
+  }
+  if (d.art === "befehl") befehl(d);
+}
+
+function befehl(d) {
+  switch (d.befehl) {
+    case "starten": spiel.starten(d.id); break;
+    case "pause": spiel.pauseUmschalten(); break;
+    case "beenden": spiel.beenden(); break;
+    case "zurueck": spiel.zurueck(); break;
+    case "stimme": spiel.setzeStimme(Number(d.wert)); break;
+    case "versatz": spiel.versatzAendern(Number(d.wert)); break;
+    case "verzoegerung": spiel.setzeVerzoegerung(Number(d.wert)); break;
+    case "schwierigkeit": spiel.setzeSchwierigkeit(d.wert); break;
+    case "singtMit": { const s = spiel.spieler.find((x) => x.id === d.id); if (s) { s.singtMit = !!d.wert; spiel.aenderung(); } break; }
+    case "umbenennen": { const s = spiel.spieler.find((x) => x.id === d.id); if (s && d.wert) { s.name = String(d.wert).slice(0, 16); spiel.aenderung(); } break; }
+    case "entfernen": spiel.spielerEntfernen(d.id); break;
+    case "neueParty": spiel.neueParty(); break;
+    case "ipadMikro": ipadMikroSchalten(!!d.wert); break;
+    case "loeschen": L.liedLoeschen(d.id).then(() => spiel.liederLaden()); break;
+  }
+}
+
+let letzterZustand = 0, zustandGeplant = false;
+function zustandSenden(sofort = false) {
+  if (!fernbedienungen.size) return;
+  const jetzt = performance.now();
+  if (!sofort && jetzt - letzterZustand < 200) { if (!zustandGeplant) { zustandGeplant = true; setTimeout(() => { zustandGeplant = false; zustandSenden(true); }, 220); } return; }
+  letzterZustand = jetzt;
+  const z = {
+    art: "zustand", phase: spiel.phase, raum,
+    lied: spiel.lied ? { id: spiel.lied.id, titel: spiel.lied.titel, interpret: spiel.lied.interpret, textVersatz: spiel.lied.textVersatz || 0 } : null,
+    zeit: spiel.liedzeit, dauer: spiel.abspieler?.dauer ?? spiel.lied?.dauer ?? 0,
+    kannStimme: spiel.abspieler?.kannStimme ?? true,
+    stimme: spiel.stimme, schwierigkeit: spiel.schwierigkeit, verzoegerungMS: spiel.verzoegerungMS, ipadMikro: !!ipadMikro,
+    lieder: spiel.lieder.map((l) => ({ id: l.id, titel: l.titel, interpret: l.interpret, cover: l.coverURL || null, hatNoten: !!l.noten?.length, bestes: l.bestenliste?.[0] || null })),
+    spieler: spiel.spieler.map((s) => ({ id: s.id, name: s.name, farbe: s.farbe, singtMit: s.singtMit, verbunden: s.verbunden, punkte: spiel.anzeigePunkte(s), gesamt: s.punkteGesamt, lieder: s.gesungeneLieder })),
+    ergebnisse: spiel.phase === "ergebnis" ? spiel.letzteErgebnisse : null,
+  };
+  for (const id of fernbedienungen) funk.senden(id, z);
+}
+setInterval(() => { if (spiel.phase === "singt") zustandSenden(true); }, 1000);
+
+// ---------- Cover ----------
+const coverCache = new Map();
+async function coverURL(l) {
+  if (!l) return null;
+  if (coverCache.has(l.id)) return coverCache.get(l.id);
+  let url = l.coverURL || null;
+  if (l.hatCover) { const b = await L.datei(l.id, "cover"); if (b) url = URL.createObjectURL(b); }
+  coverCache.set(l.id, url);
+  return url;
+}
+
+// ---------- Zeichnen ----------
+function zeigeBild(id) { for (const b of ["warten", "singen", "ergebnis"]) $(b).classList.toggle("an", b === id); }
+
+async function zeichneAlles() {
+  const p = spiel.phase;
+  $("laden").classList.toggle("an", p === "laedt");
+  if (spiel.fehler) { melden(spiel.fehler, 7000); spiel.fehler = null; }
+  if (p === "auswahl" || p === "laedt") { zeigeBild("warten"); zeichneWarten(); }
+  else if (p === "singt" || p === "pause") { zeigeBild("singen"); zeichneKopf(); $("pauseSchild").style.display = p === "pause" ? "grid" : "none"; }
+  else if (p === "ergebnis") { zeigeBild("ergebnis"); zeichneErgebnis(); }
+  const url = p === "auswahl" ? null : await coverURL(spiel.lied);
+  if (url) $("hintergrund").style.backgroundImage = `url("${url}")`;
+  $("hintergrund").classList.toggle("an", !!url);
+  $("sStimme").value = spiel.stimme;
+  $("sPause").textContent = p === "pause" ? "Weiter" : "Pause";
+}
+
+function chips(liste, mitPunkten) {
+  return liste.map((s) => `<div class="chip ${s.verbunden ? "" : "aus"}"><i style="background:${FARBEN[s.farbe % 6]}"></i>${esc(s.name)}${mitPunkten && s.gesungeneLieder ? ` <small>${s.punkteGesamt}</small>` : ""}${s.singtMit ? "" : " <small>(Pause)</small>"}</div>`).join("");
+}
+
+async function zeichneWarten() {
+  $("spielerleiste").innerHTML = spiel.spieler.length ? chips(spiel.partytabelle, true)
+    : `<div style="opacity:.7">Noch kein Mikro: QR-Code „Mitsingen“ mit der Handy-Kamera scannen.</div>`;
+  if (!spiel.lieder.length) {
+    $("liste").innerHTML = `<div class="leer">Noch keine Lieder.<br>Unten auf „＋ Lieder hinzufügen“ tippen und im Ordner <b>Karaoke › Lieder</b> alle Lieder (Dateien mit Endung <b>.buehne</b>) auf einmal markieren.</div>`;
+  } else {
+    const karten = await Promise.all(spiel.lieder.map(async (l) => {
+      const c = await coverURL(l);
+      const best = l.bestenliste?.[0];
+      return `<div class="karte" data-id="${esc(l.id)}"><div class="cover" style="${c ? `background-image:url('${c}')` : ""}">${c ? "" : "🎤"}</div>
+        <div class="t">${esc(l.titel)}</div><div class="i">${esc(l.interpret)}${best ? ` · 🏆 ${best.punkte}` : ""}</div></div>`;
+    }));
+    $("liste").innerHTML = karten.join("");
+  }
+  const st = await L.speicherStand();
+  $("speicherInfo").textContent = `${spiel.lieder.length} Lieder` + (st?.usage ? ` · ${Math.round(st.usage / 1e6)} MB` : "");
+}
+$("liste").onclick = (e) => { const k = e.target.closest(".karte"); if (k) spiel.starten(k.dataset.id); };
+
+function zeichneKopf() {
+  $("liedTitel").textContent = spiel.lied?.titel || "";
+  $("liedInterpret").textContent = spiel.lied?.interpret || "";
+}
+
+function zeichneErgebnis() {
+  const e = spiel.letzteErgebnisse;
+  $("ergLied").textContent = spiel.lied?.titel || "";
+  $("ergSieger").innerHTML = e.length ? `<div class="krone">👑</div><div class="sieger">${esc(e[0].name)}</div><div style="font-size:26px">${e[0].punkte} Punkte · ${urteil(e[0].punkte)}</div>` : `<div class="sieger" style="font-size:40px">Niemand hat mitgesungen</div>`;
+  $("ergebnisListe").innerHTML = e.map((x, i) => `<div class="erg"><div class="balken" style="width:${Math.max(6, x.punkte / 100)}%;background:${FARBEN[x.farbe % 6]}"></div><span>${i + 1}. ${esc(x.name)}</span><span class="p">${x.punkte}</span></div>`).join("");
+  const party = spiel.partytabelle.filter((s) => s.gesungeneLieder > 0);
+  $("ergParty").innerHTML = party.some((s) => s.gesungeneLieder > 1) ? "Party-Stand: " + party.map((s) => `<span style="color:${FARBEN[s.farbe % 6]}">${esc(s.name)} ${s.punkteGesamt}</span>`).join(" · ") : "";
+}
+function urteil(p) { return p >= 8500 ? "Superstar!" : p >= 7000 ? "Stark!" : p >= 5000 ? "Gut gemacht" : p >= 3000 ? "Nicht schlecht" : "Weiter üben"; }
+$("weiterKnopf").onclick = () => spiel.zurueck();
+
+// ---------- Singen: läuft 60-mal pro Sekunde ----------
+const bahn = $("bahn"), g = bahn.getContext("2d");
+let zuletztZeile = null;
+function schleife() {
+  requestAnimationFrame(schleife);
+  if (spiel.phase !== "singt" && spiel.phase !== "pause") return;
+  const l = spiel.lied; if (!l) return;
+  const jetzt = spiel.liedzeit;
+  const dauer = spiel.abspieler?.dauer || l.dauer || 1;
+  $("fortschritt").firstElementChild.style.width = Math.max(0, Math.min(100, jetzt / dauer * 100)) + "%";
+  punkteZeichnen();
+  bahnZeichnen(l, jetzt);
+  textZeichnen(l, jetzt);
+}
+requestAnimationFrame(schleife);
+
+function punkteZeichnen() {
+  const mit = spiel.spieler.filter((s) => s.singtMit);
+  const html = mit.map((s) => `<div class="punkt ${s.trifft ? "trifft" : ""}"><i style="background:${FARBEN[s.farbe % 6]};${s.trifft ? `box-shadow:0 0 12px ${FARBEN[s.farbe % 6]}` : ""}"></i><div><small>${esc(s.name)}</small><strong>${spiel.anzeigePunkte(s)}</strong></div></div>`).join("");
+  if ($("punkteleiste").innerHTML !== html) $("punkteleiste").innerHTML = html;
+  const h = $("bahnHinweis");
+  if (!mit.length) { h.style.display = "block"; h.style.background = "#d0305099"; h.textContent = "Kein Mikro aktiv: QR-Code mit dem Handy scannen"; }
+  else if (mit.every((s) => s.ton == null && s.pegel < 0.05)) { h.style.display = "block"; h.style.background = "#0008"; h.textContent = "Ich höre noch nichts – lauter singen oder näher ans Handy"; }
+  else h.style.display = "none";
+}
+
+function bahnZeichnen(l, jetzt) {
+  const dpr = window.devicePixelRatio || 1;
+  const W = bahn.clientWidth, H = bahn.clientHeight;
+  if (bahn.width !== Math.round(W * dpr) || bahn.height !== Math.round(H * dpr)) { bahn.width = Math.round(W * dpr); bahn.height = Math.round(H * dpr); }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W, H);
+  const zeilen = l.zeilen || [];
+  let zeile;
+  if (zeilen.length) {
+    let index = zeilen.findIndex((z) => jetzt < z.ende + 0.3);
+    if (index < 0) index = zeilen.length - 1;
+    zeile = zeilen[index];
+  } else {
+    // ohne Liedtext: Seiten zu je 6 Sekunden
+    const s0 = Math.floor(jetzt / 6) * 6;
+    zeile = { start: s0 + 0.4, ende: s0 + 5.6 };
+  }
+  const von = zeile.start - 0.4, bis = Math.max(zeile.ende, zeile.start + 2) + 0.4;
+  const x = (t) => (t - von) / (bis - von) * W;
+  const versatz = spiel.verzoegerungMS / 1000;
+  const toleranz = { leicht: 2, mittel: 1.3, schwer: 0.8 }[spiel.schwierigkeit];
+  const noten = (l.noten || []).filter((n) => n.start + n.dauer > zeile.start - 0.05 && n.start < zeile.ende + 0.05 && n.art !== "frei");
+  const mit = spiel.spieler.filter((s) => s.singtMit);
+  const spuren = mit.map((s) => [s, s.spur.filter((p) => p.t + versatz >= von && p.t + versatz <= bis)]);
+  let unten, oben;
+  if (noten.length) {
+    const mi = Math.min(...noten.map((n) => n.midi)), ma = Math.max(...noten.map((n) => n.midi));
+    const mitte = (mi + ma) / 2, span = Math.max(ma - mi + 5, 12);
+    unten = mitte - span / 2; oben = mitte + span / 2;
+  } else {
+    const t = spuren.flatMap(([, p]) => p.map((q) => q.midi).filter((m) => m != null)).sort((a, b) => a - b);
+    const m = t.length ? t[t.length >> 1] : 60; unten = m - 7; oben = m + 7;
+  }
+  const mitte = (unten + oben) / 2;
+  const y = (m) => H * (1 - (m - unten) / (oben - unten));
+  const zh = H / (oben - unten);
+  const falten = (m, ziel) => { let v = m; while (v - ziel > 6) v -= 12; while (ziel - v > 6) v += 12; return v; };
+  const noteBei = (t) => noten.find((n) => n.start <= t && t < n.start + n.dauer);
+  const rund = (x0, y0, w, h) => { g.beginPath(); g.roundRect ? g.roundRect(x0, y0, w, h, h / 2) : g.rect(x0, y0, w, h); };
+
+  g.strokeStyle = "rgba(255,255,255,.05)"; g.lineWidth = 1;
+  for (let m = Math.floor(unten); m <= oben; m += 2) { g.beginPath(); g.moveTo(0, y(m)); g.lineTo(W, y(m)); g.stroke(); }
+
+  const bh = Math.max(14, zh * 0.85);
+  for (const n of noten) {
+    const gold = n.art === "gold", vorbei = n.start + n.dauer < jetzt;
+    const f = gold ? "255,209,77" : "255,255,255";
+    rund(x(n.start), y(n.midi) - bh / 2, Math.max(8, x(n.start + n.dauer) - x(n.start) - 3), bh);
+    g.fillStyle = `rgba(${f},${vorbei ? .12 : .22})`; g.fill();
+    g.strokeStyle = `rgba(${f},${vorbei ? .35 : .85})`; g.lineWidth = 2.5; g.stroke();
+  }
+
+  for (const [s, punkte] of spuren) {
+    const farbe = FARBEN[s.farbe % 6];
+    let a = null, e = 0, ton = 0, tr = false;
+    const zeichne = () => {
+      if (a == null || e - a <= 0.04) return;
+      const h = bh * (tr ? 0.85 : 0.5);
+      rund(x(a), y(ton) - h / 2, Math.max(4, x(e) - x(a)), h);
+      g.fillStyle = farbe; g.globalAlpha = tr ? 1 : 0.6;
+      if (tr) { g.shadowColor = farbe; g.shadowBlur = 14; }
+      g.fill(); g.shadowBlur = 0; g.globalAlpha = 1;
+    };
+    for (const p of punkte) {
+      const t = p.t + versatz;
+      if (p.midi == null) { zeichne(); a = null; continue; }
+      const ziel = noteBei(p.t);
+      const gef = falten(p.midi, ziel ? ziel.midi : mitte);
+      const treffer = ziel ? Math.abs(gef - ziel.midi) <= toleranz : false;
+      const at = treffer ? ziel.midi : Math.round(gef);
+      if (a != null && at === ton && treffer === tr && t - e < 0.25) e = t + 0.05;
+      else { zeichne(); a = t; e = t + 0.05; ton = at; tr = treffer; }
+    }
+    zeichne();
+  }
+  if (jetzt >= von && jetzt <= bis) {
+    g.strokeStyle = "rgba(255,255,255,.7)"; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(x(jetzt), 0); g.lineTo(x(jetzt), H); g.stroke();
+  }
+  if (!l.noten?.length && zeilen.length) { g.fillStyle = "rgba(255,255,255,.55)"; g.font = "13px system-ui"; g.fillText("Freie Wertung: Punkte fürs Mitsingen und sauber gehaltene Töne", 14, 22); }
+}
+
+function textZeichnen(l, jetzt) {
+  const zeilen = l.zeilen || [];
+  if (!zeilen.length) { $("zeile1").textContent = "♪ ♪ ♪"; $("zeile2").textContent = "Zu diesem Lied gibt es keinen Liedtext. Sing nach Gehör den Balken nach!"; return; }
+  let i = zeilen.findIndex((z) => jetzt < z.ende);
+  if (i < 0) i = zeilen.length;
+  const z1 = $("zeile1"), z2 = $("zeile2");
+  if (i >= zeilen.length) { z1.textContent = "♪"; z2.textContent = ""; zuletztZeile = null; return; }
+  const z = zeilen[i];
+  if (z.start - jetzt > 4) {
+    const rest = z.start - jetzt;
+    z1.innerHTML = `<span class="countdown">${[0, 1, 2].map((k) => `<i class="${rest < 3 - k + 1 ? "an" : ""}"></i>`).join("")}</span>`;
+  } else if (z.silben?.length) {
+    z1.innerHTML = z.silben.map((s) => {
+      if (jetzt >= s.ende) return `<span class="g">${esc(s.text)}</span>`;
+      if (jetzt >= s.start) { const n = Math.floor(s.text.length * (jetzt - s.start) / Math.max(0.01, s.ende - s.start)); return `<span class="g">${esc(s.text.slice(0, n))}</span>${esc(s.text.slice(n))}`; }
+      return esc(s.text);
+    }).join("");
+  } else {
+    const sing = Math.min(z.ende - z.start, Math.max(0.8, z.text.length * 0.075));
+    const n = Math.floor(z.text.length * Math.max(0, Math.min(1, (jetzt - z.start) / Math.max(0.01, sing))));
+    z1.innerHTML = `<span class="g">${esc(z.text.slice(0, n))}</span>${esc(z.text.slice(n))}`;
+  }
+  const naechste = zeilen[i + 1]?.text || "";
+  if (z2.textContent !== naechste) z2.textContent = naechste;
+}
+
+// ---------- Kurz-Steuerung am iPad (Tippen auf die Bühne) ----------
+let steuerTimer;
+function steuerZeigen() {
+  $("steuer").classList.add("an");
+  clearTimeout(steuerTimer); steuerTimer = setTimeout(() => $("steuer").classList.remove("an"), 6000);
+}
+$("singen").onclick = steuerZeigen;
+$("steuer").onclick = (e) => { e.stopPropagation(); steuerZeigen(); const v = e.target.dataset?.v; if (v) spiel.versatzAendern(Number(v)); };
+$("sPause").onclick = () => spiel.pauseUmschalten();
+$("sEnde").onclick = () => { $("steuer").classList.remove("an"); spiel.beenden(); };
+$("sAbbruch").onclick = () => { $("steuer").classList.remove("an"); spiel.zurueck(); };
+$("sStimme").oninput = (e) => spiel.setzeStimme(Number(e.target.value));
+
+spiel.liederLaden();
+</script>
+</body>
+</html>
