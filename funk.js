@@ -65,12 +65,23 @@ export class Handyfunk {
   async starten() {
     await peerjsLaden();
     this.ereignis("sucht");
-    const peer = new window.Peer(PRAEFIX + "gast-" + this.ich);
+    // Jede Verbindung bekommt eine frische Kennung: Die alte hängt nach Schlafen oder Neuladen
+    // oft noch minutenlang beim Vermittler fest und blockierte so das Wiederverbinden.
+    // Wer man ist (Name, Farbe, Punkte), erkennt die Bühne an der festen Gerätenummer im „hallo“.
+    const peer = new window.Peer(PRAEFIX + "gast-" + this.ich + "-" + zufallsID(4));
+    this.zuletzt = Date.now();
+    if (!this.waechter) {
+      // Die Bühne schickt alle 2 s ein Lebenszeichen. Bleibt es aus, ist die Leitung tot (z. B. nach Bildschirmsperre).
+      this.waechter = setInterval(() => { if (Date.now() - this.zuletzt > 8000) this.neuVerbinden(); }, 2000);
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && (!this.conn?.open || Date.now() - this.zuletzt > 3000)) this.neuVerbinden();
+      });
+    }
     this.peer = peer;
     peer.on("open", () => this.verbinden());
     peer.on("disconnected", () => setTimeout(() => !peer.destroyed && peer.reconnect(), 2000));
     peer.on("error", (e) => {
-      if (e.type === "unavailable-id") { peer.destroy(); setTimeout(() => this.starten(), 4000); return; }
+      if (e.type === "unavailable-id") { peer.destroy(); setTimeout(() => this.starten(), 500); return; }
       if (e.type === "peer-unavailable") { this.ereignis("keine-buehne"); setTimeout(() => this.verbinden(), 3000); return; }
       this.ereignis("fehler", e.type);
     });
@@ -81,9 +92,22 @@ export class Handyfunk {
     const c = this.peer.connect(PRAEFIX + this.raum, { reliable: true, serialization: "json" });
     this.conn = c;
     c.on("open", () => this.ereignis("verbunden"));
-    c.on("data", (d) => this.ereignis("daten", d));
-    c.on("close", () => { this.ereignis("sucht"); setTimeout(() => this.verbinden(), 1500); });
+    c.on("data", (d) => { this.zuletzt = Date.now(); if (d?.art !== "puls") this.ereignis("daten", d); });
+    c.on("close", () => { if (this.conn !== c) return; this.ereignis("sucht"); setTimeout(() => this.verbinden(), 1500); });
   }
 
-  senden(daten) { if (this.conn?.open) this.conn.send(daten); }
+  /** Alles abbauen und frisch verbinden (Knopf „Neu verbinden“ und automatisch). */
+  neuVerbinden() {
+    if (this.baut && Date.now() - this.baut < 5000) return;
+    this.baut = Date.now(); this.zuletzt = Date.now();
+    const alt = this.conn; this.conn = null;
+    try { alt?.close(); } catch {}
+    try { this.peer?.destroy(); } catch {}
+    this.starten().catch(() => this.ereignis("fehler", "neu"));
+  }
+
+  senden(daten) {
+    if (daten?.art === "hallo") daten = { ...daten, geraet: this.ich };
+    if (this.conn?.open) this.conn.send(daten);
+  }
 }

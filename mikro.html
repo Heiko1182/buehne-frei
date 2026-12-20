@@ -40,6 +40,7 @@
     <div id="punkte">0</div>
     <div id="lied" class="klein"></div>
     <div id="status" class="klein">Verbinde …</div>
+    <button id="neu" class="knopf leise" style="margin-top:14px">🔄 Neu verbinden</button>
     <div class="regler">
       <b>Mikro-Empfindlichkeit</b> <span class="klein" id="empfWert"></span>
       <input type="range" id="empf" min="0" max="100" step="5">
@@ -115,6 +116,7 @@ function weiter(name) {
     }
   });
   funk.starten();
+  $("neu").onclick = () => { $("status").textContent = "Verbinde neu …"; funk.neuVerbinden(); };
 }
 </script>
 </body>

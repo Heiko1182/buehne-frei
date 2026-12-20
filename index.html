@@ -267,14 +267,21 @@ const funk = new Buehnenfunk(raum, (art, id, d) => {
   }
   if (art === "daten") empfangen(id, d);
 });
+setInterval(() => funk.allen({ art: "puls" }), 2000);  // Lebenszeichen für die Handys
 funk.starten().catch((e) => $("funkInfo").textContent = "Keine Verbindung zum Internet (" + e.message + ")");
 
 function empfangen(id, d) {
   if (!d || typeof d !== "object") return;
   if (d.art === "hallo") {
+    // Gleiches Handy mit neuer Verbindung: Sänger behält Name, Farbe und Punkte
+    if (d.geraet) {
+      const alt = spiel.spieler.find((s) => s.geraet === d.geraet && s.id !== id);
+      if (alt && !spiel.spieler.some((s) => s.id === id)) { alt.id = id; alt.verbunden = true; }
+    }
     if (d.fernbedienung) { fernbedienungen.add(id); zustandSenden(true); }
     if (d.mikro) {
       const s = spiel.spielerHolen(id, d.name);
+      if (d.geraet) s.geraet = d.geraet;
       funk.senden(id, { art: "willkommen", farbe: s.farbe, name: s.name });
     } else if (spiel.spieler.some((s) => s.id === id)) spiel.spielerEntfernen(id);
     return;

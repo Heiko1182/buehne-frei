@@ -47,7 +47,7 @@
 </style>
 </head>
 <body>
-<header><h1>🎤 Bühne frei</h1><span id="status">Verbinde …</span></header>
+<header><h1>🎤 Bühne frei</h1><span id="status">Verbinde …</span><button id="neu" class="knopf leise" style="padding:6px 10px;font-size:14px;margin-left:8px">🔄 Neu verbinden</button></header>
 
 <section id="s-lieder" class="seite an">
   <div style="display:flex;align-items:center;margin-bottom:8px"><span class="klein" id="anzahl"></span>
@@ -139,6 +139,7 @@ const funk = new Handyfunk(raum, (art, d) => {
   }
 });
 if (raum) funk.starten();
+$("neu").onclick = () => { $("status").textContent = "Verbinde neu …"; funk.neuVerbinden(); };
 function hallo() { funk.senden({ art: "hallo", fernbedienung: true, mikro: !!mikro, name: name() }); }
 const befehl = (b, extra = {}) => funk.senden({ art: "befehl", befehl: b, ...extra });
 
