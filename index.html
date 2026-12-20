@@ -492,8 +492,18 @@ function bahnZeichnen(l, jetzt) {
     rund(x(n.start), y(n.midi) - bh / 2, Math.max(8, x(n.start + n.dauer) - x(n.start) - 3), bh);
     g.fillStyle = `rgba(${f},${vorbei ? .12 : frei ? .14 : .22})`; g.fill();
     g.setLineDash(frei ? [8, 6] : []);
-    g.strokeStyle = `rgba(${f},${vorbei ? .35 : .85})`; g.lineWidth = 2.5; g.stroke();
+    g.strokeStyle = `rgba(${f},${vorbei ? .35 : .85})`; g.lineWidth = gold ? 3.5 : 2.5; g.stroke();
     g.setLineDash([]);
+    if (gold && !vorbei) {
+      // goldene Note: kräftig gefüllt mit kleinen Glitzersternen
+      g.fillStyle = "rgba(255,209,77,.45)"; g.fill();
+      const x0 = x(n.start), x1 = x(n.start + n.dauer), yy = y(n.midi);
+      for (let k = 0; k < 4; k++) {
+        const ph = (jetzt * 2.2 + k * 0.37 + n.start) % 1;
+        const sx = x0 + (x1 - x0) * ((k * 0.29 + n.start * 0.13) % 1), sy = yy - bh / 2 - 4 + Math.sin(ph * 6.28) * 5;
+        g.fillStyle = `rgba(255,240,180,${0.9 - ph * 0.7})`; g.font = `${10 + 6 * (1 - ph)}px system-ui`; g.fillText("✦", sx, sy);
+      }
+    }
   }
 
   for (const [s, punkte] of spuren) {
@@ -512,7 +522,7 @@ function bahnZeichnen(l, jetzt) {
       if (p.midi == null) { zeichne(); a = null; continue; }
       const ziel = noteBei(p.t);
       const gef = falten(p.midi, ziel ? ziel.midi : mitte);
-      const treffer = ziel ? (ziel.art === "frei" || Math.abs(gef - ziel.midi) <= toleranz) : false;
+      const treffer = p.tr ?? (ziel ? (ziel.art === "frei" || Math.abs(gef - ziel.midi) <= toleranz) : false);
       const at = treffer ? ziel.midi : Math.round(gef);
       if (a != null && at === ton && treffer === tr && t - e < 0.25) e = t + 0.05;
       else { zeichne(); a = t; e = t + 0.05; ton = at; tr = treffer; }

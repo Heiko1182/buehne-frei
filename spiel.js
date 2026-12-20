@@ -36,7 +36,7 @@ export class Spiel {
       const belegt = new Set(this.spieler.map((x) => x.farbe));
       let farbe = 0; while (belegt.has(farbe)) farbe++;
       s = { id, name: name || "Gast", farbe, singtMit: true, verbunden: true, punkteLied: 0, punkteGesamt: 0,
-            gesungeneLieder: 0, spur: [], ton: null, pegel: 0, trifft: false, roh: [], luecke: 0, verlauf: [], letzteZeit: null };
+            gesungeneLieder: 0, spur: [], ton: null, pegel: 0, trifft: false, roh: [], luecke: 0, verlauf: [], letzteZeit: null, tonVersatz: 0 };
       this.spieler.push(s);
     }
     if (name) s.name = name;
@@ -71,7 +71,7 @@ export class Spiel {
     this.gewichtGesamt = Math.max(0.001, noten.reduce((s, n) => s + n.dauer * (n.art === "gold" ? 2 : 1), 0));
     this.zeilenZeitGesamt = l.zeilen?.length ? Math.max(0.001, l.zeilen.reduce((s, z) => s + (z.ende - z.start), 0))
       : Math.max(1, (l.dauer || 180) * 0.6);   // ohne Text: etwa 60 % des Lieds wird gesungen
-    for (const s of this.spieler) Object.assign(s, { punkteLied: 0, spur: [], letzteZeit: null, verlauf: [], trifft: false, zeile: -1, zSoll: 0, zIst: 0 });
+    for (const s of this.spieler) Object.assign(s, { punkteLied: 0, spur: [], letzteZeit: null, verlauf: [], trifft: false, tonVersatz: 0, zeile: -1, zSoll: 0, zIst: 0 });
     this.abspieler.abspielen();
     this.phase = "singt";
     clearInterval(this.takt);
@@ -141,27 +141,8 @@ export class Spiel {
   get liedzeit() { return (this.abspieler?.zeit ?? 0) - (this.lied?.textVersatz ?? 0); }
   get wertungszeit() { return this.liedzeit - this.verzoegerungMS / 1000; }
 
-  /** Im Party-Modus werden nahe beieinanderliegende, ähnlich hohe Balken zu einem langen zusammengefasst. */
-  notenVon(l) {
-    const roh = l?.noten || [];
-    if (this.schwierigkeit !== "party" || !roh.length) return roh;
-    if (l._party) return l._party;
-    const raus = [];
-    for (const n of [...roh].sort((a, b) => a.start - b.start)) {
-      const v = raus[raus.length - 1];
-      const luecke = v ? n.start - (v.start + v.dauer) : 99;
-      const gleichArt = v && (v.art === "frei") === (n.art === "frei");
-      if (v && gleichArt && luecke < 0.4 && (n.art === "frei" || Math.abs(n.midi - v.midi) <= 3)) {
-        const ende = Math.max(v.start + v.dauer, n.start + n.dauer);
-        v.midi = Math.round((v.midi * v.dauer + n.midi * n.dauer) / (v.dauer + n.dauer));
-        v.dauer = ende - v.start;
-        if (n.art === "gold") v.art = "gold";
-      } else raus.push({ ...n });
-    }
-    // sehr kurze Reste an den Nachbarn hängen
-    l._party = raus.filter((n, i) => n.dauer >= 0.25 || !raus[i - 1] || ((raus[i - 1].dauer += n.dauer), false));
-    return l._party;
-  }
+  /** Notenbalken des Lieds (seit den Wort-Balken für alle Stufen gleich). */
+  notenVon(l) { return l?.noten || []; }
 
   aktiveNote(t) {
     const n = this.notenVon(this.lied); if (!n?.length) return null;
@@ -212,7 +193,8 @@ export class Spiel {
     const t = this.wertungszeit;
     const dt = Math.max(0, Math.min(0.15, t - (s.letzteZeit ?? t)));
     s.letzteZeit = t;
-    s.spur.push({ t, midi });
+    const punkt = { t, midi, tr: false };
+    s.spur.push(punkt);
     if (s.spur.length > 400) s.spur.splice(0, s.spur.length - 400);
     let getroffen = false;
     if (l.noten?.length) {
@@ -221,11 +203,20 @@ export class Spiel {
       const n = this.aktiveNote(t);
       if (n) s.zSoll += dt;
       // „frei“: jeder gesungene Ton zählt; sonst muss er nah genug an der Note liegen
-      const nah = n && (n.art === "frei" ? (midi != null || pegel > 0.3) : (midi != null && Math.abs(abstand(midi, n.midi)) <= this.toleranz(s)));
-      if (nah) {
+      // Tonverlauf: Wer gleichmäßig zu tief oder zu hoch singt, aber richtig mit hoch und runter geht,
+      // bekommt fast volle Punkte. Dafür merken wir uns, wie weit der Sänger gerade im Schnitt danebenliegt.
+      let anteil = 0;
+      if (n && n.art === "frei") { if (midi != null || pegel > 0.3) anteil = 1; }
+      else if (n && midi != null) {
+        const d = abstand(midi, n.midi), tol = this.toleranz(s);
+        if (Math.abs(d) <= tol) anteil = 1;
+        else if (Math.abs(d - s.tonVersatz) <= tol && Math.abs(s.tonVersatz) >= tol * 0.7) anteil = 0.8;
+        s.tonVersatz += (d - s.tonVersatz) * 0.03;
+      }
+      if (anteil > 0) {
         getroffen = true;
-        s.zIst += dt;
-        s.punkteLied += dt * (n.art === "gold" ? 2 : 1) * 10000 / this.gewichtGesamt;
+        s.zIst += dt * anteil;
+        s.punkteLied += dt * anteil * (n.art === "gold" ? 2 : 1) * 10000 / this.gewichtGesamt;
       }
     } else if ((!l.zeilen?.length || this.aktiveZeile(t) >= 0) && midi != null) {
       s.verlauf.push(midi);
@@ -237,5 +228,6 @@ export class Spiel {
       s.punkteLied += dt * 10000 / this.zeilenZeitGesamt * (0.6 + 0.4 * ruhe);
     }
     s.trifft = getroffen;
+    punkt.tr = getroffen;
   }
 }
