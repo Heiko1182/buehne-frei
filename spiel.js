@@ -67,7 +67,7 @@ export class Spiel {
       this.fehler = "Lied lässt sich nicht abspielen: " + e.message;
       this.phase = "auswahl"; this.lied = null; this.aenderung(); return;
     }
-    const noten = l.noten || [];
+    const noten = this.notenVon(l);
     this.gewichtGesamt = Math.max(0.001, noten.reduce((s, n) => s + n.dauer * (n.art === "gold" ? 2 : 1), 0));
     this.zeilenZeitGesamt = l.zeilen?.length ? Math.max(0.001, l.zeilen.reduce((s, z) => s + (z.ende - z.start), 0))
       : Math.max(1, (l.dauer || 180) * 0.6);   // ohne Text: etwa 60 % des Lieds wird gesungen
@@ -141,8 +141,30 @@ export class Spiel {
   get liedzeit() { return (this.abspieler?.zeit ?? 0) - (this.lied?.textVersatz ?? 0); }
   get wertungszeit() { return this.liedzeit - this.verzoegerungMS / 1000; }
 
+  /** Im Party-Modus werden nahe beieinanderliegende, ähnlich hohe Balken zu einem langen zusammengefasst. */
+  notenVon(l) {
+    const roh = l?.noten || [];
+    if (this.schwierigkeit !== "party" || !roh.length) return roh;
+    if (l._party) return l._party;
+    const raus = [];
+    for (const n of [...roh].sort((a, b) => a.start - b.start)) {
+      const v = raus[raus.length - 1];
+      const luecke = v ? n.start - (v.start + v.dauer) : 99;
+      const gleichArt = v && (v.art === "frei") === (n.art === "frei");
+      if (v && gleichArt && luecke < 0.4 && (n.art === "frei" || Math.abs(n.midi - v.midi) <= 3)) {
+        const ende = Math.max(v.start + v.dauer, n.start + n.dauer);
+        v.midi = Math.round((v.midi * v.dauer + n.midi * n.dauer) / (v.dauer + n.dauer));
+        v.dauer = ende - v.start;
+        if (n.art === "gold") v.art = "gold";
+      } else raus.push({ ...n });
+    }
+    // sehr kurze Reste an den Nachbarn hängen
+    l._party = raus.filter((n, i) => n.dauer >= 0.25 || !raus[i - 1] || ((raus[i - 1].dauer += n.dauer), false));
+    return l._party;
+  }
+
   aktiveNote(t) {
-    const n = this.lied?.noten; if (!n?.length) return null;
+    const n = this.notenVon(this.lied); if (!n?.length) return null;
     let lo = 0, hi = n.length - 1;
     while (lo < hi) { const m = (lo + hi + 1) >> 1; if (n[m].start <= t) lo = m; else hi = m - 1; }
     const x = n[lo];
