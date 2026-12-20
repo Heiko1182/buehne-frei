@@ -58,14 +58,14 @@ export function analysieren(x, rate, schwelleDB = -48) {
 
 /** Mikrofon: ruft meldung(midi, pegel) etwa 45-mal pro Sekunde auf. */
 export class Mikrofon {
-  constructor(meldung) { this.meldung = meldung; this.ctx = null; }
+  constructor(meldung, ctx = null) { this.meldung = meldung; this.fremderCtx = ctx; this.ctx = null; }
 
   async starten() {
     const strom = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
     });
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    await ctx.resume();
+    const ctx = this.fremderCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state !== "running") await ctx.resume();
     const quelle = ctx.createMediaStreamSource(strom);
     const fenster = 2048, schritt = 1024;
     const knoten = ctx.createScriptProcessor(schritt, 1, 1);
@@ -89,7 +89,8 @@ export class Mikrofon {
 
   stoppen() {
     this.strom?.getTracks().forEach((t) => t.stop());
-    this.ctx?.close();
+    try { this.knoten?.disconnect(); } catch {}
+    if (!this.fremderCtx) this.ctx?.close();
     this.ctx = null;
   }
 }

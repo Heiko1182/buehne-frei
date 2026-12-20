@@ -89,6 +89,8 @@
   #steuer label { display: flex; gap: 8px; align-items: center; font-size: 14px; }
   input[type=range] { width: 160px; accent-color: #ff4f9a; }
   #laden { z-index: 40; background: #000a; align-items: center; justify-content: center; font-size: 28px; font-weight: 800; }
+  #mikroTippen { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: auto; z-index: 70; display: none; box-shadow: 0 0 60px #000; }
+  #mikroTippen.an { display: block; }
   #meldung { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); background: #000d; padding: 12px 20px; border-radius: 14px; z-index: 60; display: none; max-width: 90vw; text-align: center; }
 </style>
 </head>
@@ -148,10 +150,11 @@
 </div>
 <div id="laden" class="bild">Lied wird geladen …</div>
 <div id="meldung"></div>
+<button id="mikroTippen" class="knopf gross">🎤 Zum Einschalten des iPad-Mikros hier tippen</button>
 
 <script type="module">
 import { Spiel, FARBEN } from "./spiel.js";
-import { tonEntsperren } from "./abspieler.js";
+import { tonEntsperren, tonKontext } from "./abspieler.js";
 import { Buehnenfunk, zufallsID } from "./funk.js";
 import { Mikrofon } from "./ton.js";
 import * as L from "./lieder.js";
@@ -183,6 +186,7 @@ $("losKnopf").onclick = async () => {
   wachHalten();
   L.dauerhaftSpeichern();
   $("entsperren").classList.remove("an");
+  if (localStorage.getItem("bf-ipadmikro") === "1") ipadMikroSchalten(true);
   zeichneAlles();
 };
 
@@ -223,15 +227,31 @@ let ipadMikro = null;
 async function ipadMikroSchalten(an) {
   if (an && !ipadMikro) {
     const s = spiel.spielerHolen("ipad", "iPad-Mikro");
-    ipadMikro = new Mikrofon((midi, pegel) => spiel.werte(s, midi, pegel));
-    try { await ipadMikro.starten(); } catch { melden("Mikrofon nicht erlaubt"); ipadMikro = null; spiel.spielerEntfernen("ipad"); }
+    // gleicher Ton-Baustein wie die Musik: Safari erlaubt dann den Start auch ohne neues Antippen
+    ipadMikro = new Mikrofon((midi, pegel) => spiel.werte(s, midi, pegel), tonKontext());
+    try {
+      await ipadMikro.starten();
+      localStorage.setItem("bf-ipadmikro", "1");
+      $("mikroTippen").classList.remove("an");
+    } catch (e) {
+      ipadMikro = null; spiel.spielerEntfernen("ipad");
+      const name = e?.name || "Fehler";
+      if (name === "NotAllowedError" && !navigator.userActivation?.isActive) {
+        // Befehl kam von der Fernbedienung: Safari will ein Antippen am iPad selbst
+        $("mikroTippen").classList.add("an");
+      } else {
+        melden(`iPad-Mikro geht nicht (${name}: ${e?.message || ""}). Am iPad: Einstellungen › Apps › Safari › Mikrofon › „Erlauben“, dann die Bühne neu öffnen.`, 12000);
+      }
+    }
   } else if (!an && ipadMikro) {
     ipadMikro.stoppen(); ipadMikro = null; spiel.spielerEntfernen("ipad");
+    localStorage.setItem("bf-ipadmikro", "0");
   }
   $("ipadMikroKnopf").textContent = "iPad-Mikro: " + (ipadMikro ? "an" : "aus");
   zustandSenden();
 }
 $("ipadMikroKnopf").onclick = () => ipadMikroSchalten(!ipadMikro);
+$("mikroTippen").onclick = () => ipadMikroSchalten(true);
 
 // ---------- Verbindung zu den Handys ----------
 const fernbedienungen = new Set();
@@ -391,7 +411,7 @@ requestAnimationFrame(schleife);
 
 function punkteZeichnen() {
   const mit = spiel.spieler.filter((s) => s.singtMit);
-  const html = mit.map((s) => `<div class="punkt ${s.trifft ? "trifft" : ""}"><i style="background:${FARBEN[s.farbe % 6]};${s.trifft ? `box-shadow:0 0 12px ${FARBEN[s.farbe % 6]}` : ""}"></i><div><small>${esc(s.name)}</small><strong>${spiel.anzeigePunkte(s)}</strong></div></div>`).join("");
+  const html = mit.map((s) => `<div class="punkt ${s.trifft ? "trifft" : ""}"><i style="background:${FARBEN[s.farbe % 6]};${s.trifft ? `box-shadow:0 0 12px ${FARBEN[s.farbe % 6]}` : ""}"></i><div><small>${esc(s.name)}${spiel.schwierigkeit === "party" ? " · " + "★".repeat(Math.max(1, Math.min(5, Math.round((3.7 - spiel.toleranz(s)) / 0.6)))) : ""}</small><strong>${spiel.anzeigePunkte(s)}</strong></div></div>`).join("");
   if ($("punkteleiste").innerHTML !== html) $("punkteleiste").innerHTML = html;
   const h = $("bahnHinweis");
   if (!mit.length) { h.style.display = "block"; h.style.background = "#d0305099"; h.textContent = "Kein Mikro aktiv: QR-Code mit dem Handy scannen"; }
@@ -419,8 +439,7 @@ function bahnZeichnen(l, jetzt) {
   const von = zeile.start - 0.4, bis = Math.max(zeile.ende, zeile.start + 2) + 0.4;
   const x = (t) => (t - von) / (bis - von) * W;
   const versatz = spiel.verzoegerungMS / 1000;
-  const toleranz = { leicht: 2, mittel: 1.3, schwer: 0.8 }[spiel.schwierigkeit];
-  const noten = (l.noten || []).filter((n) => n.start + n.dauer > zeile.start - 0.05 && n.start < zeile.ende + 0.05 && n.art !== "frei");
+  const noten = (l.noten || []).filter((n) => n.start + n.dauer > zeile.start - 0.05 && n.start < zeile.ende + 0.05);
   const mit = spiel.spieler.filter((s) => s.singtMit);
   const spuren = mit.map((s) => [s, s.spur.filter((p) => p.t + versatz >= von && p.t + versatz <= bis)]);
   let unten, oben;
@@ -445,14 +464,18 @@ function bahnZeichnen(l, jetzt) {
   const bh = Math.max(14, zh * 0.85);
   for (const n of noten) {
     const gold = n.art === "gold", vorbei = n.start + n.dauer < jetzt;
-    const f = gold ? "255,209,77" : "255,255,255";
+    const frei = n.art === "frei";
+    const f = gold ? "255,209,77" : frei ? "120,220,255" : "255,255,255";
     rund(x(n.start), y(n.midi) - bh / 2, Math.max(8, x(n.start + n.dauer) - x(n.start) - 3), bh);
-    g.fillStyle = `rgba(${f},${vorbei ? .12 : .22})`; g.fill();
+    g.fillStyle = `rgba(${f},${vorbei ? .12 : frei ? .14 : .22})`; g.fill();
+    g.setLineDash(frei ? [8, 6] : []);
     g.strokeStyle = `rgba(${f},${vorbei ? .35 : .85})`; g.lineWidth = 2.5; g.stroke();
+    g.setLineDash([]);
   }
 
   for (const [s, punkte] of spuren) {
     const farbe = FARBEN[s.farbe % 6];
+    const toleranz = spiel.toleranz(s);
     let a = null, e = 0, ton = 0, tr = false;
     const zeichne = () => {
       if (a == null || e - a <= 0.04) return;
@@ -467,7 +490,7 @@ function bahnZeichnen(l, jetzt) {
       if (p.midi == null) { zeichne(); a = null; continue; }
       const ziel = noteBei(p.t);
       const gef = falten(p.midi, ziel ? ziel.midi : mitte);
-      const treffer = ziel ? Math.abs(gef - ziel.midi) <= toleranz : false;
+      const treffer = ziel ? (ziel.art === "frei" || Math.abs(gef - ziel.midi) <= toleranz) : false;
       const at = treffer ? ziel.midi : Math.round(gef);
       if (a != null && at === ton && treffer === tr && t - e < 0.25) e = t + 0.05;
       else { zeichne(); a = t; e = t + 0.05; ton = at; tr = treffer; }
